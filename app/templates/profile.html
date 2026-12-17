@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clerk Profile — Government Grievance AI</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      background: #EEF2F7; color: #0F172A; min-height: 100vh;
+      display: flex; flex-direction: column;
+    }
+    .header {
+      height: 64px; background: linear-gradient(90deg, #071D3B 0%, #0C2E59 100%);
+      color: #FFF; padding: 0 24px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 2px solid #F59E0B;
+    }
+    .clerk-switch {
+      background: rgba(255,255,255,0.12); color: #FFF;
+      border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 999px; padding: 5px 12px; font-size: 12.5px; font-weight: 600;
+    }
+    .clerk-switch option { color: #0F172A; }
+    .shell { display: flex; flex: 1; }
+    .sidebar {
+      width: 175px; background: #082040; color: #CBD5E1; padding: 16px 10px;
+      display: flex; flex-direction: column; gap: 6px; flex-shrink: 0;
+    }
+    .nav-item {
+      padding: 10px 12px; border-radius: 8px; font-size: 13.5px;
+      color: #CBD5E1; text-decoration: none; display: block;
+    }
+    .nav-item:hover { background: rgba(255,255,255,0.08); }
+    .nav-item.active { background: #2563EB; color: #FFF; font-weight: 600; }
+    .main { flex: 1; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .card { background: #FFF; border: 1px solid #DCE3EC; border-radius: 10px; padding: 20px; }
+    .avatar-row { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+    .avatar {
+      width: 60px; height: 60px; border-radius: 50%;
+      background: #0C2E59; color: #FFF; font-size: 22px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .stats-mini { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+    .stat-box { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px; }
+    .stat-num { font-size: 22px; font-weight: 800; color: #0F2942; }
+    .stat-lbl { font-size: 12px; color: #64748B; }
+    label { display: block; font-size: 12px; font-weight: 600; color: #475569; margin: 9px 0 3px; }
+    input[type="text"], input[type="email"] {
+      width: 100%; padding: 8px 10px; border: 1px solid #CBD5E1; border-radius: 7px; font-size: 13.5px;
+    }
+    .btn {
+      margin-top: 14px; padding: 9px 16px; border: none; border-radius: 8px;
+      background: #2563EB; color: #FFF; font-weight: 700; cursor: pointer; font-size: 13px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #E2E8F0; }
+    th { background: #F8FAFC; color: #475569; font-size: 11.5px; text-transform: uppercase; }
+    a.view-link { color: #2563EB; font-weight: 600; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div><strong>Government of India</strong> — Clerk Profile &amp; Workload</div>
+    <select class="clerk-switch" onchange="switchClerk(this.value)">
+      {% for c in all_clerks %}
+      <option value="{{ c.clerk_id }}" {{ "selected" if c.clerk_id == clerk.clerk_id else "" }}>
+        👤 {{ c.full_name }} ({{ c.clerk_id }})
+      </option>
+      {% endfor %}
+    </select>
+  </header>
+
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="nav-item" href="/">🏠 Dashboard</a>
+      <a class="nav-item" href="/cases">📋 My Cases</a>
+      <a class="nav-item" href="/reports">📊 Reports</a>
+      <a class="nav-item active" href="/profile">👤 Clerk Profile</a>
+      <a class="nav-item" href="/settings">⚙️ Settings</a>
+    </aside>
+
+    <main class="main">
+      <div class="grid-2">
+        <div class="card">
+          <div class="avatar-row">
+            <div class="avatar" style="overflow:hidden; border:2px solid #F59E0B;">
+              <svg viewBox="0 0 64 64" width="60" height="60" aria-label="{{ clerk.full_name }}">
+                <circle cx="32" cy="32" r="32" fill="#1E3A8A"/>
+                <circle cx="32" cy="24" r="11" fill="#FDE68A"/>
+                <path d="M12 56c3-11 11-16 20-16s17 5 20 16" fill="#60A5FA"/>
+              </svg>
+            </div>
+            <div>
+              <h2 style="font-size:19px;">{{ clerk.full_name }}</h2>
+              <div style="font-size:13px; color:#475569;">{{ clerk.role_title }} · <strong>{{ clerk.clerk_id }}</strong></div>
+              <div style="font-size:12px; color:#64748B;">{{ clerk.department }} ({{ clerk.district }})</div>
+            </div>
+          </div>
+          <div style="font-size:13px; line-height:1.7; color:#334155;">
+            <div><strong>Languages Handled:</strong> {{ clerk.languages }}</div>
+            <div><strong>Official Email:</strong> {{ clerk.email }}</div>
+            <div><strong>Duty Shift:</strong> {{ clerk.shift }}</div>
+          </div>
+          <div class="stats-mini">
+            <div class="stat-box">
+              <div class="stat-num" style="color:#16A34A;">{{ processed_count }}</div>
+              <div class="stat-lbl">Cases Processed by {{ clerk.full_name.split()[0] }}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-num" style="color:#D97706;">{{ pending_count }}</div>
+              <div class="stat-lbl">Pending Queue Worldwide</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="font-size:15px; margin-bottom:6px;">Edit Clerk Profile</h3>
+          <form onsubmit="saveProfile(event)">
+            <input type="hidden" id="clerkId" value="{{ clerk.clerk_id }}" />
+            <label>Full Name</label>
+            <input type="text" id="fullName" value="{{ clerk.full_name }}" required />
+            <label>Role Title</label>
+            <input type="text" id="roleTitle" value="{{ clerk.role_title }}" required />
+            <label>Assigned Department</label>
+            <input type="text" id="department" value="{{ clerk.department }}" required />
+            <label>District / Jurisdiction</label>
+            <input type="text" id="district" value="{{ clerk.district }}" required />
+            <label>Languages</label>
+            <input type="text" id="languages" value="{{ clerk.languages }}" required />
+            <label>Email</label>
+            <input type="email" id="email" value="{{ clerk.email }}" required />
+            <label>Shift Timing</label>
+            <input type="text" id="shift" value="{{ clerk.shift }}" required />
+            <button class="btn" type="submit">Save Profile</button>
+            <span id="saveMsg" style="margin-left:10px; font-size:12.5px; color:#16A34A; font-weight:600;"></span>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="font-size:15px;">Cases Processed by {{ clerk.full_name }}</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Petition ID</th>
+              <th>Applicant</th>
+              <th>Scheme</th>
+              <th>Priority</th>
+              <th>Department</th>
+              <th>View</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in processed_cases %}
+            <tr>
+              <td><strong>{{ p.petition_id }}</strong></td>
+              <td>{{ p.applicant_name or "—" }}</td>
+              <td>{{ p.scheme_name }}</td>
+              <td>{{ p.priority_level }}</td>
+              <td>{{ p.sub_department }}</td>
+              <td><a class="view-link" href="/petitions/{{ p.petition_id }}">Detail →</a></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" style="color:#64748B;">No cases processed by this clerk yet. Go to <a class="view-link" href="/cases">My Cases</a> to process pending petitions.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    async function switchClerk(clerkId) {
+      const fd = new FormData();
+      fd.append("clerk_id", clerkId);
+      const res = await fetch("/api/clerks/switch", { method: "POST", body: fd });
+      if (res.ok) location.reload();
+    }
+
+    async function saveProfile(e) {
+      e.preventDefault();
+      const fd = new FormData();
+      fd.append("clerk_id", document.getElementById("clerkId").value);
+      fd.append("full_name", document.getElementById("fullName").value);
+      fd.append("role_title", document.getElementById("roleTitle").value);
+      fd.append("department", document.getElementById("department").value);
+      fd.append("district", document.getElementById("district").value);
+      fd.append("languages", document.getElementById("languages").value);
+      fd.append("email", document.getElementById("email").value);
+      fd.append("shift", document.getElementById("shift").value);
+      const res = await fetch("/api/clerks/update", { method: "POST", body: fd });
+      if (res.ok) {
+        document.getElementById("saveMsg").textContent = "Profile saved!";
+        setTimeout(() => location.reload(), 600);
+      }
+    }
+  </script>
+</body>
+</html>

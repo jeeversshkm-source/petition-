@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reports — Government Grievance AI</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      background: #EEF2F7; color: #0F172A; min-height: 100vh;
+      display: flex; flex-direction: column;
+    }
+    .header {
+      height: 64px; background: linear-gradient(90deg, #071D3B 0%, #0C2E59 100%);
+      color: #FFF; padding: 0 24px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 2px solid #F59E0B;
+    }
+    .avatar-circle {
+      width: 38px; height: 38px; border-radius: 50%;
+      border: 2px solid #F59E0B; background: #1E3A8A;
+      display: inline-flex; align-items: center; justify-content: center;
+      overflow: hidden; text-decoration: none; flex-shrink: 0;
+    }
+    .shell { display: flex; flex: 1; }
+    .sidebar {
+      width: 175px; background: #082040; color: #CBD5E1; padding: 16px 10px;
+      display: flex; flex-direction: column; gap: 6px; flex-shrink: 0;
+    }
+    .nav-item {
+      padding: 10px 12px; border-radius: 8px; font-size: 13.5px;
+      color: #CBD5E1; text-decoration: none; display: block;
+    }
+    .nav-item:hover { background: rgba(255,255,255,0.08); }
+    .nav-item.active { background: #2563EB; color: #FFF; font-weight: 600; }
+    .main { flex: 1; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .card { background: #FFF; border: 1px solid #DCE3EC; border-radius: 10px; padding: 18px; }
+    .card h3 { font-size: 14px; color: #0F2942; margin-bottom: 14px; }
+    .bar-row { margin-bottom: 10px; }
+    .bar-top { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    .bar-track { height: 10px; background: #E2E8F0; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: #2563EB; border-radius: 999px; }
+    .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .stat-num { font-size: 26px; font-weight: 800; color: #0F2942; }
+    .stat-lbl { font-size: 12px; color: #64748B; font-weight: 600; }
+    .ml-box {
+      background: #0F2942; color: #E2E8F0; border-radius: 10px; padding: 18px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+    }
+    .ml-box h3 { color: #93C5FD; margin-bottom: 10px; font-size: 14px; }
+    .ml-metric { font-size: 13px; line-height: 1.8; }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div><strong>Government of India</strong> — Triage Analytics &amp; Model Benchmark</div>
+    <div style="display:flex; align-items:center; gap:12px; font-size:13px;">
+      <span>Active Clerk: {{ clerk.full_name }} ({{ clerk.clerk_id }})</span>
+      <a class="avatar-circle" href="/profile" title="Open Clerk Profile ({{ clerk.full_name }})">
+        <svg viewBox="0 0 64 64" width="36" height="36" aria-label="Clerk Profile">
+          <circle cx="32" cy="32" r="32" fill="#1E3A8A"/>
+          <circle cx="32" cy="24" r="11" fill="#FDE68A"/>
+          <path d="M12 56c3-11 11-16 20-16s17 5 20 16" fill="#60A5FA"/>
+        </svg>
+      </a>
+    </div>
+  </header>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="nav-item" href="/">🏠 Dashboard</a>
+      <a class="nav-item" href="/cases">📋 My Cases</a>
+      <a class="nav-item active" href="/reports">📊 Reports</a>
+      <a class="nav-item" href="/profile">👤 Clerk Profile</a>
+      <a class="nav-item" href="/settings">⚙️ Settings</a>
+    </aside>
+    <main class="main">
+      <div class="stat-grid">
+        <div class="card"><div class="stat-num">{{ kpis.total }}</div><div class="stat-lbl">Total Petitions</div></div>
+        <div class="card"><div class="stat-num" style="color:#DC2626">{{ repeated_count }}</div><div class="stat-lbl">Repeated Complaints</div></div>
+        <div class="card"><div class="stat-num" style="color:#16A34A">{{ kpis.resolved }}</div><div class="stat-lbl">Processed</div></div>
+        <div class="card"><div class="stat-num" style="color:#EA580C">{{ kpis.pending }}</div><div class="stat-lbl">Pending Action</div></div>
+      </div>
+
+      <div class="ml-box">
+        <div>
+          <h3>Seeded Synthetic Dataset &amp; ML Benchmark (80/20 Split)</h3>
+          <div class="ml-metric">
+            <div><strong>Synthetic Dataset:</strong> {{ ml_metrics.dataset_size }} zero-PII petitions (8 departments, 30 duplicate pairs)</div>
+            <div><strong>Department Classification Accuracy:</strong> {{ (ml_metrics.dept_accuracy * 100)|round(1) }}%</div>
+            <div><strong>Urgency Classification Accuracy:</strong> {{ (ml_metrics.urgency_accuracy * 100)|round(1) }}%</div>
+            <div><strong>Duplicate-Pair Cosine Recall:</strong> {{ (ml_metrics.duplicate_pair_recall * 100)|round(1) }}%</div>
+          </div>
+        </div>
+        <div>
+          <h3>Active NLP / Embedding Architecture</h3>
+          <div class="ml-metric">
+            <div><strong>Classifier:</strong> {{ ml_metrics.classifier_backend }}</div>
+            <div><strong>Embeddings:</strong> {{ ml_metrics.embedding_backend }}</div>
+            <div><strong>AI4Bharat Alignment:</strong> IndicBERT, IndicTrans2 &amp; IndicVoices hooks ready</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Petitions by Priority Level</h3>
+          {% set total = kpis.total if kpis.total > 0 else 1 %}
+          {% for label, color in [("CRITICAL", "#DC2626"), ("HIGH", "#EA580C"), ("MEDIUM", "#D97706"), ("LOW", "#2563EB")] %}
+            {% set val = by_priority.get(label, 0) %}
+            <div class="bar-row">
+              <div class="bar-top"><span>{{ label }}</span><span>{{ val }}</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width: {{ (val * 100 / total)|round|int }}%; background: {{ color }}"></div></div>
+            </div>
+          {% endfor %}
+        </div>
+
+        <div class="card">
+          <h3>Petitions by Detected Language</h3>
+          {% for label in ["English", "Tamil", "Hindi", "Telugu"] %}
+            {% set val = by_language.get(label, 0) %}
+            <div class="bar-row">
+              <div class="bar-top"><span>{{ label }}</span><span>{{ val }}</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width: {{ (val * 100 / total)|round|int }}%; background: #0D9488"></div></div>
+            </div>
+          {% endfor %}
+        </div>
+
+        <div class="card">
+          <h3>Top Schemes &amp; Departments</h3>
+          {% for scheme, val in by_scheme %}
+            <div class="bar-row">
+              <div class="bar-top"><span>{{ scheme }}</span><span>{{ val }}</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width: {{ (val * 100 / total)|round|int }}%; background: #0F2942"></div></div>
+            </div>
+          {% endfor %}
+        </div>
+
+        <div class="card">
+          <h3>Cases Processed by Clerk</h3>
+          {% for cname, val in by_clerk %}
+            <div class="bar-row">
+              <div class="bar-top"><span>{{ cname or "Unassigned" }}</span><span>{{ val }}</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width: {{ (val * 100 / total)|round|int }}%; background: #16A34A"></div></div>
+            </div>
+          {% else %}
+            <p style="font-size:13px; color:#64748B;">No cases processed yet.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

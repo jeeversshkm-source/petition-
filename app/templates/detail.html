@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ petition.petition_id }} — Petition Detail</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      background: #EEF2F7; color: #0F172A; padding: 24px;
+    }
+    .container { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; }
+    .back-link { color: #2563EB; text-decoration: none; font-weight: 600; font-size: 14px; }
+    .card { background: #FFF; border: 1px solid #DCE3EC; border-radius: 10px; padding: 18px; }
+    .head-flex { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; }
+    h1 { font-size: 20px; margin-bottom: 6px; }
+    h3 { font-size: 13px; text-transform: uppercase; color: #475569; margin-bottom: 10px; }
+    .raw { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 14px; white-space: pre-wrap; line-height: 1.6; }
+    pre.json { background: #0F172A; color: #E2E8F0; padding: 14px; border-radius: 8px; overflow: auto; font-size: 12.5px; line-height: 1.5; }
+    .btn-play {
+      background: #2563EB; color: #FFF; border: none; border-radius: 8px;
+      padding: 8px 14px; font-weight: 700; cursor: pointer; margin-top: 10px; margin-right: 8px;
+    }
+    .btn-process {
+      background: #16A34A; color: #FFF; border: none; border-radius: 8px;
+      padding: 10px 18px; font-weight: 700; cursor: pointer; font-size: 13.5px;
+    }
+    .btn-del {
+      background: #DC2626; color: #FFF; border: none; border-radius: 8px;
+      padding: 10px 16px; font-weight: 700; cursor: pointer; font-size: 13.5px;
+    }
+    .preview-img {
+      max-width: 100%; max-height: 360px; border-radius: 8px; border: 1px solid #CBD5E1;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <a class="back-link" href="/cases">← Back to My Cases</a>
+      <a class="back-link" href="/">Dashboard</a>
+    </div>
+
+    <div class="card head-flex">
+      <div>
+        <h1>{{ petition.petition_id }} — {{ petition.scheme_name }} ({{ petition.priority_level }})</h1>
+        <p style="color:#475569; font-size:13px;" id="metaLine">
+          Language: <strong>{{ petition.language_detected }}</strong> |
+          Department: <strong>{{ petition.sub_department }}</strong> |
+          Status: <strong id="statusText">{{ petition.status }}</strong> |
+          Target: <strong>{{ petition.sla_deadline_days }} Days</strong>
+          {% if petition.processed_by_name %} | Processed By: <strong>{{ petition.processed_by_name }}</strong>{% endif %}
+        </p>
+      </div>
+      <div style="display:flex; gap:10px;">
+        {% if petition.status != "Processed" %}
+        <button class="btn-process" id="procBtn" onclick="processHere()">✓ Mark as Processed (as {{ clerk.full_name }})</button>
+        {% endif %}
+        <button class="btn-del" onclick="deleteHere()">🗑 Delete Petition</button>
+      </div>
+    </div>
+
+    {% if petition.attachment_filename %}
+    <div class="card">
+      <h3>Uploaded Attachment</h3>
+      {% set lower = petition.attachment_filename.lower() %}
+      {% if lower.endswith('.png') or lower.endswith('.jpg') or lower.endswith('.jpeg') or lower.endswith('.webp') or lower.endswith('.bmp') %}
+        <img class="preview-img" src="/uploads/{{ petition.attachment_filename }}" alt="Uploaded petition image" />
+      {% else %}
+        <a class="back-link" href="/uploads/{{ petition.attachment_filename }}" target="_blank">Open Attachment ({{ petition.attachment_filename }})</a>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h3>Original Letter (What Applicant Wrote)</h3>
+      <div class="raw">{{ petition.raw_text }}</div>
+      <button class="btn-play" onclick="playAudio('original')">▶ Listen in {{ petition.language_detected }}</button>
+    </div>
+
+    <div class="card">
+      <h3>English Transcript (What Applicant Wrote)</h3>
+      <div class="raw">{{ petition.english_transcript or petition.raw_text }}</div>
+      <button class="btn-play" onclick="playAudio('transcript')">▶ Listen to English Transcript</button>
+      <button class="btn-play" style="background:#0F2942;" onclick="playAudio('summary')">▶ Listen to Clerk Briefing</button>
+      <audio id="detailAudio" controls style="display:block; width:100%; margin-top:12px;"></audio>
+    </div>
+
+    <div class="card">
+      <h3>Structured Triage JSON</h3>
+      <pre class="json">{{ schema_json }}</pre>
+    </div>
+  </div>
+
+  <script>
+    function playAudio(mode) {
+      const audio = document.getElementById("detailAudio");
+      audio.src = "/api/petitions/{{ petition.petition_id }}/audio?mode=" + encodeURIComponent(mode);
+      audio.play().catch(() => {});
+    }
+
+    async function processHere() {
+      const res = await fetch("/api/petitions/{{ petition.petition_id }}/process", { method: "POST" });
+      if (res.ok) location.reload();
+    }
+
+    async function deleteHere() {
+      const res = await fetch("/api/petitions/{{ petition.petition_id }}", { method: "DELETE" });
+      if (res.ok) window.location.href = "/cases";
+    }
+  </script>
+</body>
+</html>

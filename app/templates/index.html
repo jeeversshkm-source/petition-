@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Government of India — AI Grievance &amp; Petition Triage Assistant</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #EEF2F7;
+      color: #0F172A;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .header {
+      height: 66px;
+      background: linear-gradient(90deg, #071D3B 0%, #0C2E59 60%, #103A6E 100%);
+      color: #FFF;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid #F59E0B;
+      flex-shrink: 0;
+    }
+    .header-left { display: flex; align-items: center; gap: 14px; }
+    .emblem {
+      width: 38px; height: 38px; border-radius: 50%;
+      background: rgba(255,255,255,0.12);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; border: 1px solid rgba(255,255,255,0.25);
+    }
+    .gov-title { font-size: 17px; font-weight: 700; line-height: 1.2; }
+    .gov-sub { font-size: 12px; color: #CBD5E1; }
+    .tagline {
+      font-size: 13.5px; font-style: italic; color: #E2E8F0;
+      border-left: 1px solid rgba(255,255,255,0.25);
+      padding-left: 18px; margin-left: 8px;
+    }
+    .header-right { display: flex; align-items: center; gap: 12px; }
+    .engine-pill {
+      font-size: 11.5px; font-weight: 600;
+      background: rgba(37, 99, 235, 0.35);
+      border: 1px solid rgba(147, 197, 253, 0.45);
+      color: #DBEAFE; padding: 4px 10px; border-radius: 999px;
+    }
+    .notif { position: relative; font-size: 18px; }
+    .notif-badge {
+      position: absolute; top: -6px; right: -8px;
+      background: #EF4444; color: #FFF; font-size: 10px; font-weight: 700;
+      padding: 1px 5px; border-radius: 999px;
+    }
+    .clerk-switch {
+      background: rgba(255,255,255,0.12); color: #FFF;
+      border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 999px; padding: 5px 12px; font-size: 12.5px; font-weight: 600;
+      cursor: pointer;
+    }
+    .clerk-switch option { color: #0F172A; }
+    .avatar-circle {
+      width: 40px; height: 40px; border-radius: 50%;
+      border: 2px solid #F59E0B;
+      background: linear-gradient(135deg, #2563EB, #1E40AF);
+      display: inline-flex; align-items: center; justify-content: center;
+      overflow: hidden; text-decoration: none; flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+      transition: transform 0.15s;
+    }
+    .avatar-circle:hover { transform: scale(1.06); }
+
+    .shell { display: flex; flex: 1; }
+    .sidebar {
+      width: 175px;
+      background: #082040;
+      color: #CBD5E1;
+      padding: 16px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .nav { display: flex; flex-direction: column; gap: 6px; }
+    .nav-item {
+      padding: 10px 12px; border-radius: 8px;
+      font-size: 13.5px; font-weight: 500;
+      color: #CBD5E1; text-decoration: none;
+      display: flex; align-items: center; gap: 10px;
+      transition: background 0.15s;
+    }
+    .nav-item:hover { background: rgba(255,255,255,0.08); }
+    .nav-item.active { background: #2563EB; color: #FFF; font-weight: 600; }
+    .digital-india {
+      text-align: center; padding: 12px 6px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      font-size: 11px; color: #94A3B8;
+    }
+    .digital-india strong { display: block; color: #FFF; font-size: 13px; margin-bottom: 2px; }
+
+    .main {
+      flex: 1; padding: 14px 20px;
+      display: flex; flex-direction: column; gap: 12px;
+      min-width: 0;
+    }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .kpi-card {
+      background: #FFF; border: 1px solid #DCE3EC; border-radius: 10px;
+      padding: 11px 15px; display: flex; align-items: center; gap: 12px;
+      box-shadow: 0 1px 2px rgba(15,23,42,0.04);
+    }
+    .kpi-icon {
+      width: 38px; height: 38px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; flex-shrink: 0;
+    }
+    .ic-amber { background: #FEF3C7; color: #B45309; }
+    .ic-red { background: #FEE2E2; color: #DC2626; }
+    .ic-purple { background: #EDE9FE; color: #6D28D9; }
+    .ic-orange { background: #FFEDD5; color: #C2410C; }
+    .kpi-label { font-size: 12px; color: #475569; font-weight: 500; }
+    .kpi-value { font-size: 21px; font-weight: 800; color: #0F172A; }
+
+    .queue-bar {
+      background: #FFF; border: 1px solid #DCE3EC; border-radius: 10px;
+      padding: 8px 12px; display: flex; align-items: center; gap: 8px;
+      overflow-x: auto;
+    }
+    .queue-label {
+      font-size: 11.5px; font-weight: 700; color: #475569;
+      text-transform: uppercase; white-space: nowrap; margin-right: 4px;
+    }
+    .queue-chip {
+      border: 1px solid #CBD5E1; background: #F8FAFC; color: #1E293B;
+      border-radius: 999px; padding: 4px 10px; font-size: 11.5px; font-weight: 600;
+      cursor: pointer; white-space: nowrap; display: flex; align-items: center; gap: 6px;
+    }
+    .queue-chip.active { background: #EFF6FF; border-color: #2563EB; color: #1D4ED8; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+    .dot-CRITICAL { background: #DC2626; }
+    .dot-HIGH { background: #EA580C; }
+    .dot-MEDIUM { background: #D97706; }
+    .dot-LOW { background: #2563EB; }
+
+    .workspace { display: grid; grid-template-columns: 405px 1fr; gap: 14px; flex: 1; }
+    .panel {
+      background: #FFF; border: 1px solid #DCE3EC; border-radius: 10px;
+      overflow: hidden; display: flex; flex-direction: column;
+      box-shadow: 0 1px 3px rgba(15,23,42,0.05);
+    }
+    .panel-bar {
+      background: #0D3264; color: #FFF; padding: 9px 14px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .panel-title { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .lang-badge {
+      background: #FFF; color: #0F172A; border-radius: 6px;
+      padding: 4px 10px; font-size: 12px; font-weight: 600;
+    }
+    .status-pill {
+      background: #16A34A; color: #FFF; font-size: 11.5px; font-weight: 700;
+      padding: 4px 10px; border-radius: 999px;
+    }
+
+    .left-body { padding: 12px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+    .preset-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .preset-btn {
+      font-size: 11px; padding: 4px 8px; border-radius: 6px;
+      background: #F1F5F9; border: 1px solid #CBD5E1; cursor: pointer;
+      font-weight: 600; color: #334155;
+    }
+    .preset-btn:hover { background: #E2E8F0; }
+
+    .paste-hint {
+      font-size: 11px; color: #1D4ED8; background: #EFF6FF;
+      border: 1px dashed #93C5FD; border-radius: 6px; padding: 5px 8px;
+    }
+
+    textarea.petition-input {
+      flex: 1; min-height: 185px; width: 100%;
+      border: 1px solid #CBD5E1; border-radius: 8px;
+      padding: 12px; font-family: inherit; font-size: 13.5px;
+      line-height: 1.55; color: #1E293B; resize: none; background: #FAFCFF;
+    }
+    textarea.petition-input.dragover {
+      border-color: #2563EB; background: #EFF6FF;
+    }
+    .attachment-preview {
+      display: none; align-items: center; gap: 10px;
+      background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 8px; padding: 8px 10px;
+      font-size: 12px; color: #334155;
+    }
+    .attachment-preview.show { display: flex; }
+    .attachment-thumb {
+      width: 44px; height: 44px; object-fit: cover; border-radius: 6px; border: 1px solid #CBD5E1;
+      display: none;
+    }
+    .options-row {
+      display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #475569;
+    }
+    .options-row label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+    .left-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn-upload {
+      background: #F8FAFC; border: 1px solid #CBD5E1; color: #1E293B;
+      border-radius: 8px; padding: 10px; font-size: 12px; font-weight: 600;
+      cursor: pointer; text-align: center;
+    }
+    .btn-analyze {
+      background: linear-gradient(135deg, #2563EB, #1D4ED8);
+      border: none; color: #FFF; border-radius: 8px; padding: 10px;
+      font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .btn-analyze:disabled { opacity: 0.6; cursor: wait; }
+
+    .right-body { padding: 12px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+    .petition-banner {
+      background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 8px;
+      padding: 8px 14px; font-size: 13.5px; font-weight: 700; color: #065F46;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .banner-actions { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+    .link-btn {
+      background: #FFF; border: 1px solid #A7F3D0; color: #065F46;
+      padding: 3px 9px; border-radius: 6px; font-size: 11.5px; font-weight: 600;
+      cursor: pointer; text-decoration: none;
+    }
+
+    .repeat-alert {
+      display: none;
+      background: #FEF2F2; border: 1px solid #FECACA; border-left: 4px solid #DC2626;
+      border-radius: 8px; padding: 8px 12px; font-size: 12px; color: #991B1B;
+      justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .repeat-alert.show { display: flex; }
+
+    .cards-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .info-card { border: 1px solid #E2E8F0; border-radius: 8px; overflow: hidden; background: #FFF; }
+    .info-head {
+      padding: 7px 12px; font-size: 12.5px; font-weight: 700;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .head-blue { background: #E0F2FE; color: #0369A1; }
+    .head-purple { background: #EDE9FE; color: #5B21B6; }
+    .head-green { background: #DCFCE7; color: #15803D; }
+    .head-orange { background: #FFEDD5; color: #C2410C; }
+
+    .info-rows { padding: 9px 12px; display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; }
+    .row { display: grid; grid-template-columns: 116px 1fr; gap: 6px; }
+    .row-k { color: #475569; font-weight: 600; }
+    .row-v { color: #0F172A; font-weight: 500; word-break: break-word; }
+    .prio-HIGH { color: #EA580C; font-weight: 800; }
+    .prio-CRITICAL { color: #DC2626; font-weight: 800; }
+    .prio-MEDIUM { color: #D97706; font-weight: 800; }
+    .prio-LOW { color: #2563EB; font-weight: 800; }
+
+    .voice-card { border: 1px solid #DDD6FE; border-radius: 8px; overflow: hidden; background: #FAF5FF; }
+    .voice-head {
+      background: #EDE9FE; color: #4C1D95; padding: 7px 12px;
+      font-size: 12.5px; font-weight: 700;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .voice-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .mini-select {
+      font-size: 11px; padding: 3px 7px; border-radius: 5px;
+      border: 1px solid #C4B5FD; background: #FFF; color: #4C1D95; font-weight: 600;
+    }
+    .voice-body {
+      padding: 10px 12px; display: grid; grid-template-columns: 1fr 225px; gap: 12px; align-items: center;
+    }
+    .voice-script {
+      font-size: 12.5px; line-height: 1.5; color: #1E293B;
+      max-height: 110px; overflow-y: auto;
+    }
+    .audio-controls {
+      background: #FFF; border: 1px solid #E9D5FF; border-radius: 8px;
+      padding: 10px; display: flex; align-items: center; gap: 10px;
+    }
+    .play-circle {
+      width: 38px; height: 38px; border-radius: 50%; border: none;
+      background: #2563EB; color: #FFF; font-size: 14px; cursor: pointer; flex-shrink: 0;
+    }
+    .audio-meta { flex: 1; font-size: 11.5px; color: #475569; }
+    .wave { display: flex; align-items: center; gap: 3px; height: 14px; margin-top: 4px; }
+    .wbar { width: 3px; height: 4px; background: #93C5FD; border-radius: 2px; transition: height 0.15s; }
+    .wave.playing .wbar { background: #2563EB; animation: pulse 0.7s infinite alternate; }
+    .wave.playing .wbar:nth-child(2n) { animation-delay: 0.2s; }
+    .wave.playing .wbar:nth-child(3n) { animation-delay: 0.35s; }
+    @keyframes pulse { from { height: 4px; } to { height: 14px; } }
+
+    .footer-bar {
+      background: #FFF; border: 1px solid #DCE3EC; border-radius: 10px;
+      padding: 10px 16px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .footer-left { display: flex; align-items: center; gap: 18px; font-size: 13px; font-weight: 600; flex-wrap: wrap; }
+    .desk-pill { background: #EFF6FF; color: #1D4ED8; padding: 5px 12px; border-radius: 6px; font-weight: 700; }
+    .deadline-pill { background: #FEE2E2; color: #B91C1C; padding: 5px 12px; border-radius: 6px; font-weight: 700; }
+    .btn-cases {
+      background: #0F2942; color: #FFF; text-decoration: none; border-radius: 8px;
+      padding: 9px 18px; font-size: 13px; font-weight: 700;
+    }
+
+    .disclaimer { font-size: 11px; color: #64748B; text-align: center; }
+
+    .toast {
+      position: fixed; bottom: 20px; right: 20px;
+      background: #0F172A; color: #FFF; padding: 10px 16px;
+      border-radius: 8px; font-size: 13px; font-weight: 600;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
+      display: none; z-index: 60;
+    }
+    .toast.show { display: block; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      display: none; align-items: center; justify-content: center; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: #0F172A; color: #E2E8F0; border-radius: 12px;
+      width: min(720px, 92vw); max-height: 80vh; display: flex; flex-direction: column;
+      overflow: hidden; border: 1px solid #334155;
+    }
+    .modal-head {
+      padding: 12px 16px; background: #1E293B;
+      display: flex; justify-content: space-between; align-items: center; font-weight: 700;
+    }
+    .modal-pre {
+      padding: 16px; overflow: auto; font-family: monospace; font-size: 12.5px; line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="header-left">
+      <div class="emblem">🏛️</div>
+      <div>
+        <div class="gov-title">Government of India</div>
+        <div class="gov-sub">AI Grievance &amp; Petition Triage Assistant</div>
+      </div>
+      <div class="tagline">Smart Analysis. Faster Resolution.</div>
+    </div>
+    <div class="header-right">
+      <span class="engine-pill" id="engineBadge">ML + Multilingual Vector Engine</span>
+      <div class="notif" title="Critical pending cases">🔔<span class="notif-badge" id="notifCount">{{ kpis.pending_critical }}</span></div>
+      <select class="clerk-switch" onchange="switchClerk(this.value)" title="Switch Active Clerk">
+        {% for c in all_clerks %}
+        <option value="{{ c.clerk_id }}" {{ "selected" if c.clerk_id == clerk.clerk_id else "" }}>
+          {{ c.full_name }} ({{ c.clerk_id }})
+        </option>
+        {% endfor %}
+      </select>
+      <a class="avatar-circle" href="/profile" title="Open Clerk Profile ({{ clerk.full_name }})">
+        <svg viewBox="0 0 64 64" width="38" height="38" aria-label="Clerk Profile">
+          <circle cx="32" cy="32" r="32" fill="#1E3A8A"/>
+          <circle cx="32" cy="24" r="11" fill="#FDE68A"/>
+          <path d="M12 56c3-11 11-16 20-16s17 5 20 16" fill="#60A5FA"/>
+        </svg>
+      </a>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="sidebar">
+      <nav class="nav">
+        <a class="nav-item active" href="/">🏠 Dashboard</a>
+        <a class="nav-item" href="/cases">📋 My Cases</a>
+        <a class="nav-item" href="/reports">📊 Reports</a>
+        <a class="nav-item" href="/profile">🪪 Clerk Profile</a>
+        <a class="nav-item" href="/settings">⚙️ Settings</a>
+      </nav>
+      <div class="digital-india">
+        <strong>Digital India</strong>
+        Power To Empower
+      </div>
+    </aside>
+
+    <main class="main">
+      <section class="kpi-row">
+        <div class="kpi-card">
+          <div class="kpi-icon ic-amber">🕒</div>
+          <div><div class="kpi-label">Pending Cases</div><div class="kpi-value" id="kpiPendingTotal">{{ kpis.pending_total }}</div></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon ic-red">🚨</div>
+          <div><div class="kpi-label">Critical Pending</div><div class="kpi-value" id="kpiPendingCritical">{{ kpis.pending_critical }}</div></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon ic-purple">🔄</div>
+          <div><div class="kpi-label">Repeated Pending</div><div class="kpi-value" id="kpiPendingRepeated">{{ kpis.pending_repeated }}</div></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon ic-orange">⚡</div>
+          <div><div class="kpi-label">High Priority Pending</div><div class="kpi-value" id="kpiPendingHigh">{{ kpis.pending_high }}</div></div>
+        </div>
+      </section>
+
+      <section class="queue-bar" id="queueBar">
+        <span class="queue-label">Pending Queue:</span>
+      </section>
+
+      <section class="workspace">
+        <div class="panel">
+          <div class="panel-bar">
+            <span class="panel-title">📄 New Incoming Petition</span>
+            <span class="lang-badge" id="detectedLangHeader">Auto-Detect</span>
+          </div>
+          <div class="left-body">
+            <div class="preset-row">
+              <button type="button" class="preset-btn" onclick="fillSample('english')">Sample: English</button>
+              <button type="button" class="preset-btn" onclick="fillSample('tamil')">Sample: Tamil</button>
+              <button type="button" class="preset-btn" onclick="fillSample('hindi')">Sample: Hindi</button>
+              <button type="button" class="preset-btn" onclick="fillSample('telugu')">Sample: Telugu</button>
+              <button type="button" class="preset-btn" onclick="clearInput()">Clear</button>
+            </div>
+            <div class="paste-hint">Tip: Press <strong>Ctrl+V</strong> to paste a letter screenshot directly, drag &amp; drop an image, or upload below.</div>
+            <textarea class="petition-input" id="petitionText" placeholder="Type/paste petition text OR press Ctrl+V to paste an image of a letter to extract words automatically..."></textarea>
+
+            <div class="attachment-preview" id="attachPreview">
+              <img class="attachment-thumb" id="attachThumb" alt="Uploaded preview" />
+              <div style="flex:1; min-width:0;">
+                <div id="fileNote" style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></div>
+                <div id="extractNote" style="font-size:11px; color:#64748B;"></div>
+              </div>
+              <button type="button" class="preset-btn" onclick="clearAttachment()">Remove</button>
+            </div>
+
+            <div class="options-row">
+              <label><input type="checkbox" id="autoPlayVoice" checked /> Auto-play transcript audio after analyzing</label>
+            </div>
+
+            <div class="left-actions">
+              <label class="btn-upload">
+                🖼️ Upload Image / PDF / TXT
+                <input type="file" id="docFile" accept=".txt,.md,.csv,.pdf,.png,.jpg,.jpeg,.bmp,.webp,.tif,.tiff" hidden onchange="onFilePicked(this)" />
+              </label>
+              <button type="button" class="btn-analyze" id="analyzeBtn" onclick="submitTriage()">✦ Analyze &amp; Voice</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-bar">
+            <span class="panel-title">🤖 AI Analysis &amp; Letter Transcript</span>
+            <span class="status-pill" id="analysisStatus">Pending Triage</span>
+          </div>
+          <div class="right-body">
+            <div class="petition-banner">
+              <span>✅ Petition ID: <span id="outId">—</span></span>
+              <div class="banner-actions">
+                <span id="outLangBadge">Detected: —</span>
+                <button type="button" class="link-btn" onclick="openJsonModal()">View JSON</button>
+                <a class="link-btn" id="detailLink" href="/cases">Open Detail</a>
+              </div>
+            </div>
+
+            <div class="repeat-alert" id="repeatAlert">
+              <span>⚠️ <strong>REPEATED GRIEVANCE ALERT:</strong> <span id="repeatAlertText"></span></span>
+              <span id="repeatMatches"></span>
+            </div>
+
+            <div class="cards-grid">
+              <div class="info-card">
+                <div class="info-head head-blue">👤 Applicant Details</div>
+                <div class="info-rows">
+                  <div class="row"><span class="row-k">Name</span><span class="row-v" id="outName">—</span></div>
+                  <div class="row"><span class="row-k">Location</span><span class="row-v" id="outLocation">—</span></div>
+                  <div class="row"><span class="row-k">Institution</span><span class="row-v" id="outInst">—</span></div>
+                </div>
+              </div>
+
+              <div class="info-card">
+                <div class="info-head head-purple">🏛️ Classification</div>
+                <div class="info-rows">
+                  <div class="row"><span class="row-k">Category</span><span class="row-v" id="outCategory">—</span></div>
+                  <div class="row"><span class="row-k">Scheme</span><span class="row-v" id="outScheme">—</span></div>
+                  <div class="row"><span class="row-k">Sub Dept.</span><span class="row-v" id="outDept">—</span></div>
+                </div>
+              </div>
+
+              <div class="info-card">
+                <div class="info-head head-green">🔄 Grievance Status</div>
+                <div class="info-rows">
+                  <div class="row"><span class="row-k">Is Repeated</span><span class="row-v" id="outRepeat">—</span></div>
+                  <div class="row"><span class="row-k">Repeat Count</span><span class="row-v" id="outRepeatCount">0</span></div>
+                  <div class="row"><span class="row-k">Summary</span><span class="row-v" id="outSummary">—</span></div>
+                </div>
+              </div>
+
+              <div class="info-card">
+                <div class="info-head head-orange">⚠️ Urgency &amp; SLA</div>
+                <div class="info-rows">
+                  <div class="row"><span class="row-k">Priority Level</span><span class="row-v" id="outPriority">—</span></div>
+                  <div class="row"><span class="row-k">Emergency Reason</span><span class="row-v" id="outReason">—</span></div>
+                  <div class="row"><span class="row-k">Target (Internal)</span><span class="row-v" id="outSla">—</span></div>
+                  <div class="row"><span class="row-k">Action</span><span class="row-v" id="outAction">—</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="voice-card">
+              <div class="voice-head">
+                <span>🔊 Transcribed Letter &amp; Audio Playback (Reads What They Wrote)</span>
+                <div class="voice-tools">
+                  <select class="mini-select" id="voiceMode" onchange="onVoiceModeChange()">
+                    <option value="transcript" selected>Transcript (English — What They Wrote)</option>
+                    <option value="original">Original Voice (Native Script)</option>
+                    <option value="summary">Clerk A-to-Z Briefing</option>
+                  </select>
+                  <select class="mini-select" id="speechRate" title="Playback speed">
+                    <option value="0.9">0.9x</option>
+                    <option value="1.0" selected>1.0x</option>
+                    <option value="1.2">1.2x</option>
+                  </select>
+                  <button type="button" class="link-btn" onclick="copyVoiceScript()">Copy</button>
+                </div>
+              </div>
+              <div class="voice-body">
+                <div class="voice-script" id="outVoice">Upload or paste a letter image/PDF/text to transcribe and listen.</div>
+                <div class="audio-controls">
+                  <button type="button" class="play-circle" id="playBtn" onclick="toggleAudioPlayback()">▶</button>
+                  <div class="audio-meta">
+                    <div id="audioTimer">Click ▶ to Listen</div>
+                    <div class="wave" id="waveBars">
+                      <span class="wbar"></span><span class="wbar"></span><span class="wbar"></span>
+                      <span class="wbar"></span><span class="wbar"></span><span class="wbar"></span>
+                      <span class="wbar"></span><span class="wbar"></span><span class="wbar"></span>
+                      <span class="wbar"></span><span class="wbar"></span><span class="wbar"></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer-bar">
+        <div class="footer-left">
+          <span>🎯 Recommended Desk: <span class="desk-pill" id="footerDesk">—</span></span>
+          <span>📅 Internal Target: <span class="deadline-pill" id="footerDeadline">—</span></span>
+        </div>
+        <a class="btn-cases" href="/cases">Go to My Cases to Process &amp; Manage →</a>
+      </footer>
+
+      <div class="disclaimer">
+        Prototype notice: Dashboard displays Pending workload only. Duplicate content entries are automatically blocked; manage or delete cases in <strong>My Cases</strong>.
+      </div>
+    </main>
+  </div>
+
+  <audio id="ttsAudio" style="display:none;"></audio>
+  <div class="toast" id="toast"></div>
+
+  <div class="modal-backdrop" id="jsonModal" onclick="if (event.target === this) closeJsonModal()">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span>Structured Triage JSON Output</span>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="link-btn" onclick="copyJsonOutput()">Copy JSON</button>
+          <button type="button" class="link-btn" onclick="closeJsonModal()">Close</button>
+        </div>
+      </div>
+      <pre class="modal-pre" id="jsonModalContent"></pre>
+    </div>
+  </div>
+
+  <script id="initial-data" type="application/json">{{ initial_json | safe }}</script>
+  <script>
+    const SAMPLES = {
+      english: "Respected Sir,\n\nI am R. Lakshmi from Tiruvallur district. I have applied under the Naan Mudhalvan Scheme for higher education support. However, my application is still pending for the last 3 months. Kindly look into this matter at the earliest.\n\nThank you.",
+      tamil: "அனுப்புநர்: க. பிரியா, அரசு பொறியியல் கல்லூரி, சேலம்.\n\nபொருள்: நான் முதல்வன் மற்றும் புதுமைப் பெண் திட்ட உதவித்தொகை 4 மாதங்களாக நிலுவையில் உள்ளது. அடுத்த வாரம் வளாகத் தேர்வு தொடங்க உள்ளதால் உடனடியாக நடவடிக்கை எடுக்கக் கோருகிறேன்.",
+      hindi: "सेवा में,\nमैं रामेश्वर यादव, वाराणसी जिले से हूँ। मेरी पीएम-किसान सम्मान निधि की किस्त पिछले 2 महीनों से बैंक केवाईसी त्रुटि के कारण रुकी हुई है। बुवाई का समय नजदीक है, कृपया शीघ्र सहायता करें।",
+      telugu: "అయ్యా, నేను కృష్ణ జిల్లా విజయవాడ నుండి సురేష్ మాట్లాడుతున్నాను. మా వార్డులో తాగునీటి పైప్‌లైన్ పగిలిపోయి మురుగునీరు కలుస్తోంది. పిల్లలకు జ్వరాలు వస్తున్నాయి. దయచేసి వెంటనే చర్య తీసుకోండి."
+    };
+
+    let currentTriage = null;
+    let currentRawText = "";
+    let currentTranscript = "";
+    let stagedFilename = "";
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 3500);
+    }
+
+    async function switchClerk(clerkId) {
+      const fd = new FormData();
+      fd.append("clerk_id", clerkId);
+      const res = await fetch("/api/clerks/switch", { method: "POST", body: fd });
+      if (res.ok) {
+        const data = await res.json();
+        showToast("Switched active clerk to " + data.full_name);
+      }
+    }
+
+    function clearInput() {
+      document.getElementById("petitionText").value = "";
+      document.getElementById("petitionText").focus();
+      clearAttachment();
+    }
+
+    function clearAttachment() {
+      stagedFilename = "";
+      document.getElementById("docFile").value = "";
+      document.getElementById("attachPreview").classList.remove("show");
+      document.getElementById("attachThumb").style.display = "none";
+      document.getElementById("fileNote").textContent = "";
+      document.getElementById("extractNote").textContent = "";
+    }
+
+    function fillSample(key) {
+      clearAttachment();
+      document.getElementById("petitionText").value = SAMPLES[key];
+      showToast("Loaded " + key.toUpperCase() + " sample petition");
+    }
+
+    async function processSelectedFile(file) {
+      if (!file) return;
+      const preview = document.getElementById("attachPreview");
+      const thumb = document.getElementById("attachThumb");
+      const fileNote = document.getElementById("fileNote");
+      const extractNote = document.getElementById("extractNote");
+
+      const safeName = file.name && file.name.trim() ? file.name : "pasted_image.png";
+      preview.classList.add("show");
+      fileNote.textContent = safeName;
+      extractNote.textContent = "Transcribing words via OCR / PDF parser...";
+
+      if (file.type && file.type.startsWith("image/")) {
+        thumb.src = URL.createObjectURL(file);
+        thumb.style.display = "block";
+      } else {
+        thumb.style.display = "none";
+      }
+
+      const fd = new FormData();
+      fd.append("file", file, safeName);
+      try {
+        const res = await fetch("/api/extract-file", { method: "POST", body: fd });
+        if (!res.ok) throw new Error("Extraction failed");
+        const data = await res.json();
+        stagedFilename = data.filename;
+        extractNote.textContent = data.method;
+        if (data.extracted_text) {
+          document.getElementById("petitionText").value = data.extracted_text;
+          showToast("Extracted words from " + safeName + " (" + data.method + ")");
+        } else {
+          showToast("Image/file attached, but no readable text was detected.");
+        }
+      } catch (err) {
+        extractNote.textContent = "Upload ready (will extract on Analyze)";
+        showToast("Could not preview text yet — click Analyze & Voice.");
+      }
+    }
+
+    function onFilePicked(input) {
+      if (input.files.length) {
+        processSelectedFile(input.files[0]);
+      }
+    }
+
+    // Paste image directly from clipboard (Ctrl+V) anywhere on the Dashboard
+    document.addEventListener("paste", (e) => {
+      const items = (e.clipboardData || window.clipboardData)?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.kind === "file" && item.type.startsWith("image/")) {
+          e.preventDefault();
+          const blob = item.getAsFile();
+          if (blob) {
+            const ext = item.type.split("/")[1] || "png";
+            const file = new File([blob], `pasted_letter.${ext}`, { type: item.type });
+            processSelectedFile(file);
+          }
+          return;
+        }
+      }
+    });
+
+    // Drag-and-drop image/PDF onto the petition textarea
+    const textareaEl = document.getElementById("petitionText");
+    textareaEl.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      textareaEl.classList.add("dragover");
+    });
+    textareaEl.addEventListener("dragleave", () => textareaEl.classList.remove("dragover"));
+    textareaEl.addEventListener("drop", (e) => {
+      e.preventDefault();
+      textareaEl.classList.remove("dragover");
+      if (e.dataTransfer?.files?.length) {
+        processSelectedFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    function updatePendingKpis(kpis) {
+      document.getElementById("kpiPendingTotal").textContent = kpis.pending_total;
+      document.getElementById("kpiPendingCritical").textContent = kpis.pending_critical;
+      document.getElementById("kpiPendingRepeated").textContent = kpis.pending_repeated;
+      document.getElementById("kpiPendingHigh").textContent = kpis.pending_high;
+      document.getElementById("notifCount").textContent = kpis.pending_critical;
+    }
+
+    function renderQueue(queue, activeId) {
+      const bar = document.getElementById("queueBar");
+      bar.innerHTML = '<span class="queue-label">Pending Queue:</span>';
+      if (!queue || !queue.length) {
+        bar.innerHTML += '<span style="font-size:12px;color:#64748B;">No pending petitions!</span>';
+        return;
+      }
+      queue.forEach((item) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "queue-chip" + (item.petition_id === activeId ? " active" : "");
+        btn.innerHTML = `<span class="dot dot-${item.priority_level}"></span>${item.petition_id} · ${item.applicant_name} (${item.language})`;
+        btn.onclick = () => loadPetitionById(item.petition_id);
+        bar.appendChild(btn);
+      });
+    }
+
+    async function loadPetitionById(petitionId) {
+      const res = await fetch("/api/petitions/" + encodeURIComponent(petitionId));
+      if (!res.ok) return;
+      const payload = await res.json();
+      updatePendingKpis(payload.kpis);
+      renderTriage(payload.triage, payload.status, null, payload.raw_text, payload.english_transcript);
+      document.querySelectorAll(".queue-chip").forEach((c) => {
+        c.classList.toggle("active", c.textContent.includes(petitionId));
+      });
+    }
+
+    function updateDisplayedTranscript() {
+      if (!currentTriage) return;
+      const mode = document.getElementById("voiceMode").value;
+      let display = currentTranscript || currentRawText;
+      if (mode === "original") {
+        display = currentRawText || currentTranscript;
+      } else if (mode === "summary") {
+        display = currentTriage.clerk_voice_over_script;
+      }
+      document.getElementById("outVoice").textContent = display;
+    }
+
+    function onVoiceModeChange() {
+      stopAllAudio();
+      updateDisplayedTranscript();
+    }
+
+    function renderTriage(triage, status, meta, rawText, englishTranscript) {
+      if (!triage) return;
+      currentTriage = triage;
+      currentRawText = rawText || currentRawText || "";
+      currentTranscript = englishTranscript || currentRawText;
+
+      if (meta && meta.engine) {
+        document.getElementById("engineBadge").textContent = meta.engine;
+      }
+
+      document.getElementById("detectedLangHeader").textContent = "Language: " + triage.language_detected;
+      document.getElementById("outLangBadge").textContent = "Detected: " + triage.language_detected;
+      document.getElementById("outId").textContent = triage.petition_id;
+      document.getElementById("analysisStatus").textContent = status || "Pending";
+      document.getElementById("detailLink").href = "/petitions/" + encodeURIComponent(triage.petition_id);
+
+      document.getElementById("outName").textContent = triage.applicant_details.name || "null";
+      document.getElementById("outLocation").textContent = triage.applicant_details.location || "null";
+      document.getElementById("outInst").textContent = triage.applicant_details.institution_or_office || "null";
+
+      document.getElementById("outCategory").textContent = triage.classification.category;
+      document.getElementById("outScheme").textContent = triage.classification.scheme_name;
+      document.getElementById("outDept").textContent = triage.classification.sub_department;
+
+      document.getElementById("outRepeat").textContent = triage.grievance_status.is_repeated ? "Yes (REPEATED)" : "No (NEW)";
+      document.getElementById("outRepeatCount").textContent = triage.grievance_status.repeat_count;
+      document.getElementById("outSummary").textContent = triage.grievance_status.summary;
+
+      const alertEl = document.getElementById("repeatAlert");
+      if (triage.grievance_status.is_repeated) {
+        alertEl.classList.add("show");
+        document.getElementById("repeatAlertText").textContent =
+          `Raised ${triage.grievance_status.repeat_count} time(s). Escalated priority applied.`;
+        const matches = (meta && meta.matched_ids) ? meta.matched_ids : [];
+        document.getElementById("repeatMatches").innerHTML = matches.length
+          ? "Matched: " + matches.map(id => `<a class="link-btn" href="/petitions/${encodeURIComponent(id)}">${id}</a>`).join(" ")
+          : "";
+      } else {
+        alertEl.classList.remove("show");
+      }
+
+      const prioEl = document.getElementById("outPriority");
+      prioEl.textContent = triage.urgency_and_sla.priority_level;
+      prioEl.className = "row-v prio-" + triage.urgency_and_sla.priority_level;
+
+      document.getElementById("outReason").textContent = triage.urgency_and_sla.emergency_reason;
+      document.getElementById("outSla").textContent = triage.urgency_and_sla.sla_deadline_days + " Days";
+      document.getElementById("outAction").textContent = triage.urgency_and_sla.recommended_action;
+      document.getElementById("footerDesk").textContent = triage.classification.sub_department;
+      document.getElementById("footerDeadline").textContent = triage.urgency_and_sla.sla_deadline_days + " Days";
+
+      updateDisplayedTranscript();
+    }
+
+    async function submitTriage() {
+      const text = document.getElementById("petitionText").value.trim();
+      const fileInput = document.getElementById("docFile");
+      if (!text && !fileInput.files[0] && !stagedFilename) {
+        showToast("Please paste petition text, press Ctrl+V on an image, or upload a file.");
+        return;
+      }
+
+      const btn = document.getElementById("analyzeBtn");
+      btn.disabled = true;
+      btn.textContent = "Analyzing...";
+
+      try {
+        const formData = new FormData();
+        formData.append("text", text);
+        formData.append("uploaded_filename", stagedFilename);
+        if (!stagedFilename && fileInput.files[0]) {
+          formData.append("file", fileInput.files[0]);
+        }
+
+        const res = await fetch("/api/triage", { method: "POST", body: formData });
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.detail || "Triage failed");
+        }
+        const payload = await res.json();
+        updatePendingKpis(payload.kpis);
+        renderTriage(payload.triage, payload.status, payload.meta, payload.raw_text, payload.english_transcript);
+        renderQueue(payload.queue, payload.triage.petition_id);
+        stopAllAudio();
+
+        if (payload.duplicate_prevented) {
+          showToast(payload.duplicate_message || ("Duplicate blocked: " + payload.triage.petition_id));
+        } else {
+          showToast("Queued " + payload.triage.petition_id + " (" + payload.triage.urgency_and_sla.priority_level + ")");
+        }
+
+        if (document.getElementById("autoPlayVoice").checked) {
+          toggleAudioPlayback();
+        }
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "✦ Analyze & Voice";
+      }
+    }
+
+    function stopAllAudio() {
+      const audio = document.getElementById("ttsAudio");
+      audio.pause();
+      audio.currentTime = 0;
+      window.speechSynthesis.cancel();
+      document.getElementById("playBtn").textContent = "▶";
+      document.getElementById("waveBars").classList.remove("playing");
+      document.getElementById("audioTimer").textContent = "Click ▶ to Listen";
+    }
+
+    function playBrowserFallback() {
+      const btn = document.getElementById("playBtn");
+      const wave = document.getElementById("waveBars");
+      const script = document.getElementById("outVoice").textContent;
+      const u = new SpeechSynthesisUtterance(script);
+      u.rate = parseFloat(document.getElementById("speechRate").value || "1.0");
+      const voices = window.speechSynthesis.getVoices();
+      const preferred = voices.find(v => v.lang === "en-IN") || voices.find(v => v.lang.startsWith("en"));
+      if (preferred) u.voice = preferred;
+      u.onstart = () => {
+        btn.textContent = "❚❚";
+        wave.classList.add("playing");
+        document.getElementById("audioTimer").textContent = "Playing (Browser TTS)...";
+      };
+      u.onend = () => {
+        btn.textContent = "▶";
+        wave.classList.remove("playing");
+        document.getElementById("audioTimer").textContent = "Completed";
+      };
+      window.speechSynthesis.speak(u);
+    }
+
+    async function toggleAudioPlayback() {
+      const audio = document.getElementById("ttsAudio");
+      const btn = document.getElementById("playBtn");
+      const wave = document.getElementById("waveBars");
+
+      if (!audio.paused || window.speechSynthesis.speaking) {
+        stopAllAudio();
+        document.getElementById("audioTimer").textContent = "Stopped";
+        return;
+      }
+
+      if (!currentTriage || !currentTriage.petition_id) return;
+      const mode = document.getElementById("voiceMode").value;
+      const rate = document.getElementById("speechRate").value || "1.0";
+      const audioUrl = `/api/petitions/${encodeURIComponent(currentTriage.petition_id)}/audio?mode=${encodeURIComponent(mode)}&rate=${encodeURIComponent(rate)}`;
+
+      document.getElementById("audioTimer").textContent = "Generating voice...";
+      btn.textContent = "❚❚";
+      wave.classList.add("playing");
+
+      try {
+        const res = await fetch(audioUrl);
+        if (!res.ok) throw new Error("Neural TTS unavailable");
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        audio.src = url;
+        audio.onended = () => {
+          btn.textContent = "▶";
+          wave.classList.remove("playing");
+          document.getElementById("audioTimer").textContent = "Completed";
+        };
+        document.getElementById("audioTimer").textContent =
+          mode === "original" ? "Reading original letter..." :
+          mode === "summary" ? "Reading clerk briefing..." :
+          "Reading transcript...";
+        await audio.play();
+      } catch (err) {
+        playBrowserFallback();
+      }
+    }
+
+    function copyVoiceScript() {
+      navigator.clipboard.writeText(document.getElementById("outVoice").textContent);
+      showToast("Transcript text copied");
+    }
+
+    function openJsonModal() {
+      document.getElementById("jsonModalContent").textContent = JSON.stringify(currentTriage || {}, null, 2);
+      document.getElementById("jsonModal").classList.add("open");
+    }
+
+    function copyJsonOutput() {
+      navigator.clipboard.writeText(document.getElementById("jsonModalContent").textContent);
+      showToast("JSON copied to clipboard");
+    }
+
+    function closeJsonModal() {
+      document.getElementById("jsonModal").classList.remove("open");
+    }
+
+    (function init() {
+      const initial = JSON.parse(document.getElementById("initial-data").textContent || "{}");
+      if (initial.triage) {
+        renderTriage(initial.triage, initial.status, initial.meta, initial.raw_text, initial.english_transcript);
+        renderQueue(initial.queue || [], initial.triage.petition_id);
+      } else {
+        renderQueue(initial.queue || [], "");
+      }
+    })();
+  </script>
+</body>
+</html>

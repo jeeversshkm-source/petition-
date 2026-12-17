@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Settings &amp; Demo Controls — Government Grievance AI</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      background: #EEF2F7; color: #0F172A; min-height: 100vh;
+      display: flex; flex-direction: column;
+    }
+    .header {
+      height: 64px; background: linear-gradient(90deg, #071D3B 0%, #0C2E59 100%);
+      color: #FFF; padding: 0 24px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 2px solid #F59E0B;
+    }
+    .avatar-circle {
+      width: 38px; height: 38px; border-radius: 50%;
+      border: 2px solid #F59E0B; background: #1E3A8A;
+      display: inline-flex; align-items: center; justify-content: center;
+      overflow: hidden; text-decoration: none; flex-shrink: 0;
+    }
+    .shell { display: flex; flex: 1; }
+    .sidebar {
+      width: 175px; background: #082040; color: #CBD5E1; padding: 16px 10px;
+      display: flex; flex-direction: column; gap: 6px; flex-shrink: 0;
+    }
+    .nav-item {
+      padding: 10px 12px; border-radius: 8px; font-size: 13.5px;
+      color: #CBD5E1; text-decoration: none; display: block;
+    }
+    .nav-item:hover { background: rgba(255,255,255,0.08); }
+    .nav-item.active { background: #2563EB; color: #FFF; font-weight: 600; }
+    .main { flex: 1; padding: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-content: start; }
+    .card { background: #FFF; border: 1px solid #DCE3EC; border-radius: 10px; padding: 20px; }
+    h2 { font-size: 16px; color: #0F2942; margin-bottom: 12px; }
+    label { display: block; font-size: 12.5px; font-weight: 600; color: #475569; margin: 10px 0 4px; }
+    input[type="number"] {
+      width: 100%; padding: 8px 10px; border: 1px solid #CBD5E1; border-radius: 7px; font-size: 14px;
+    }
+    .btn {
+      margin-top: 12px; margin-right: 8px; padding: 9px 16px; border: none; border-radius: 8px;
+      font-weight: 700; cursor: pointer; font-size: 13px;
+    }
+    .btn-primary { background: #2563EB; color: #FFF; }
+    .btn-green { background: #16A34A; color: #FFF; }
+    .btn-danger { background: #DC2626; color: #FFF; }
+    .note { font-size: 12.5px; color: #475569; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div><strong>Government of India</strong> — Settings &amp; Hackathon Demo Controls</div>
+    <div style="display:flex; align-items:center; gap:12px; font-size:13px;">
+      <span>Active Engine: {{ "OpenAI + ML Hybrid" if openai_configured else "ML + Multilingual Vector Engine" }}</span>
+      <a class="avatar-circle" href="/profile" title="Open Clerk Profile ({{ clerk.full_name }})">
+        <svg viewBox="0 0 64 64" width="36" height="36" aria-label="Clerk Profile">
+          <circle cx="32" cy="32" r="32" fill="#1E3A8A"/>
+          <circle cx="32" cy="24" r="11" fill="#FDE68A"/>
+          <path d="M12 56c3-11 11-16 20-16s17 5 20 16" fill="#60A5FA"/>
+        </svg>
+      </a>
+    </div>
+  </header>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="nav-item" href="/">🏠 Dashboard</a>
+      <a class="nav-item" href="/cases">📋 My Cases</a>
+      <a class="nav-item" href="/reports">📊 Reports</a>
+      <a class="nav-item" href="/profile">👤 Clerk Profile</a>
+      <a class="nav-item active" href="/settings">⚙️ Settings</a>
+    </aside>
+    <main class="main">
+      <div class="card">
+        <h2>Configurable Internal Target Days</h2>
+        <p class="note">Adjust the internal prototype SLA target days assigned per priority level.</p>
+        <form onsubmit="saveSla(event)">
+          <label>CRITICAL Target (Days)</label>
+          <input type="number" id="criticalDays" value="{{ sla_config.CRITICAL }}" min="1" max="30" />
+          <label>HIGH Target (Days)</label>
+          <input type="number" id="highDays" value="{{ sla_config.HIGH }}" min="1" max="60" />
+          <label>MEDIUM Target (Days)</label>
+          <input type="number" id="mediumDays" value="{{ sla_config.MEDIUM }}" min="1" max="90" />
+          <label>LOW Target (Days)</label>
+          <input type="number" id="lowDays" value="{{ sla_config.LOW }}" min="1" max="180" />
+          <button class="btn btn-primary" type="submit">Save Target Rules</button>
+        </form>
+        <div id="slaMsg" style="margin-top:10px; font-size:12.5px; color:#16A34A; font-weight:600;"></div>
+      </div>
+
+      <div class="card">
+        <h2>Synthetic Dataset (240 Petitions) &amp; Demo Reset</h2>
+        <p class="note">
+          <strong>Seeded Dataset:</strong> <code>data/synthetic_petitions.json</code> &amp; <code>.csv</code> ({{ ml_metrics.dataset_size }} zero-PII records across 8 departments, 30 intentional duplicate pairs).<br/>
+          <strong>Benchmark Accuracy:</strong> Dept {{ (ml_metrics.dept_accuracy * 100)|round(1) }}% · Urgency {{ (ml_metrics.urgency_accuracy * 100)|round(1) }}% · Duplicate Recall {{ (ml_metrics.duplicate_pair_recall * 100)|round(1) }}%.
+        </p>
+        <p class="note" style="margin-top:10px;">
+          <strong>Document Extraction &amp; Voice:</strong> Supports <code>.txt</code>, <code>.pdf</code> (<code>pypdf</code>), images (Windows OCR / Vision), and <code>edge-tts</code> neural voices reading the applicant's transcribed letter.
+        </p>
+        <div>
+          <button class="btn btn-green" onclick="loadSynthetic(240)">Load All 240 Synthetic Petitions</button>
+          <button class="btn btn-danger" onclick="resetDemo()">Reset to 4 Starter Cases</button>
+        </div>
+        <div id="resetMsg" style="margin-top:10px; font-size:12.5px; color:#16A34A; font-weight:600;"></div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    async function saveSla(e) {
+      e.preventDefault();
+      const fd = new FormData();
+      fd.append("critical_days", document.getElementById("criticalDays").value);
+      fd.append("high_days", document.getElementById("highDays").value);
+      fd.append("medium_days", document.getElementById("mediumDays").value);
+      fd.append("low_days", document.getElementById("lowDays").value);
+      const res = await fetch("/api/settings/sla", { method: "POST", body: fd });
+      if (res.ok) {
+        document.getElementById("slaMsg").textContent = "Target days updated for upcoming petitions.";
+      }
+    }
+
+    async function loadSynthetic(limit) {
+      const fd = new FormData();
+      fd.append("limit", limit);
+      document.getElementById("resetMsg").textContent = "Loading synthetic petitions...";
+      const res = await fetch("/api/load-synthetic", { method: "POST", body: fd });
+      if (res.ok) {
+        const data = await res.json();
+        document.getElementById("resetMsg").textContent = `Loaded ${data.added} synthetic petitions (Total in DB: ${data.kpis.total}).`;
+      }
+    }
+
+    async function resetDemo() {
+      const res = await fetch("/api/reset-demo", { method: "POST" });
+      if (res.ok) {
+        document.getElementById("resetMsg").textContent = "Demo database reset to 4 starter petitions.";
+      }
+    }
+  </script>
+</body>
+</html>

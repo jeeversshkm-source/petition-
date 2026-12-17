@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Cases — Government Grievance AI</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      background: #EEF2F7; color: #0F172A; min-height: 100vh;
+      display: flex; flex-direction: column;
+    }
+    .header {
+      height: 64px; background: linear-gradient(90deg, #071D3B 0%, #0C2E59 100%);
+      color: #FFF; padding: 0 24px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 2px solid #F59E0B;
+    }
+    .clerk-switch {
+      background: rgba(255,255,255,0.12); color: #FFF;
+      border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 999px; padding: 5px 12px; font-size: 12.5px; font-weight: 600;
+    }
+    .clerk-switch option { color: #0F172A; }
+    .avatar-circle {
+      width: 38px; height: 38px; border-radius: 50%;
+      border: 2px solid #F59E0B;
+      background: #1E3A8A;
+      display: inline-flex; align-items: center; justify-content: center;
+      overflow: hidden; text-decoration: none; flex-shrink: 0;
+    }
+    .shell { display: flex; flex: 1; }
+    .sidebar {
+      width: 175px; background: #082040; color: #CBD5E1; padding: 16px 10px;
+      display: flex; flex-direction: column; gap: 6px; flex-shrink: 0;
+    }
+    .nav-item {
+      padding: 10px 12px; border-radius: 8px; font-size: 13.5px;
+      color: #CBD5E1; text-decoration: none; display: block;
+    }
+    .nav-item:hover { background: rgba(255,255,255,0.08); }
+    .nav-item.active { background: #2563EB; color: #FFF; font-weight: 600; }
+    .main { flex: 1; padding: 24px; }
+    .card { background: #FFF; border: 1px solid #DCE3EC; border-radius: 10px; overflow: hidden; }
+    .card-head {
+      padding: 14px 18px; border-bottom: 1px solid #E2E8F0;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .filter-input, .filter-select {
+      padding: 7px 11px; border: 1px solid #CBD5E1; border-radius: 7px; font-size: 13px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid #E2E8F0; }
+    th { background: #F8FAFC; color: #475569; font-size: 11.5px; text-transform: uppercase; }
+    .pill {
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; display: inline-block;
+    }
+    .CRITICAL { background: #FEE2E2; color: #B91C1C; }
+    .HIGH { background: #FFEDD5; color: #C2410C; }
+    .MEDIUM { background: #FEF3C7; color: #B45309; }
+    .LOW { background: #DBEAFE; color: #1D4ED8; }
+    .status-Processed { background: #DCFCE7; color: #166534; }
+    .status-Pending { background: #F1F5F9; color: #334155; }
+    a.view-link { color: #2563EB; font-weight: 600; text-decoration: none; }
+    .btn-mini {
+      background: #16A34A; color: #FFF; border: none; border-radius: 6px;
+      padding: 5px 10px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+    }
+    .btn-del {
+      background: #FEF2F2; color: #DC2626; border: 1px solid #FECACA; border-radius: 6px;
+      padding: 5px 9px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+    }
+    .btn-del:hover { background: #DC2626; color: #FFF; }
+    .btn-clean {
+      background: #FFF7ED; color: #C2410C; border: 1px solid #FED7AA; border-radius: 7px;
+      padding: 7px 11px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div><strong>Government of India</strong> — Case Processing Queue</div>
+    <div style="display:flex; align-items:center; gap:12px; font-size:13px;">
+      <span id="topCounters">Total: {{ kpis.total }} | Pending: {{ kpis.pending }} | Processed: {{ kpis.resolved }}</span>
+      <select class="clerk-switch" onchange="switchClerk(this.value)">
+        {% for c in all_clerks %}
+        <option value="{{ c.clerk_id }}" {{ "selected" if c.clerk_id == clerk.clerk_id else "" }}>
+          {{ c.full_name }} ({{ c.clerk_id }})
+        </option>
+        {% endfor %}
+      </select>
+      <a class="avatar-circle" href="/profile" title="Open Clerk Profile ({{ clerk.full_name }})">
+        <svg viewBox="0 0 64 64" width="36" height="36" aria-label="Clerk Profile">
+          <circle cx="32" cy="32" r="32" fill="#1E3A8A"/>
+          <circle cx="32" cy="24" r="11" fill="#FDE68A"/>
+          <path d="M12 56c3-11 11-16 20-16s17 5 20 16" fill="#60A5FA"/>
+        </svg>
+      </a>
+    </div>
+  </header>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="nav-item" href="/">🏠 Dashboard</a>
+      <a class="nav-item active" href="/cases">📋 My Cases</a>
+      <a class="nav-item" href="/reports">📊 Reports</a>
+      <a class="nav-item" href="/profile">🪪 Clerk Profile</a>
+      <a class="nav-item" href="/settings">⚙️ Settings</a>
+    </aside>
+    <main class="main">
+      <div class="card">
+        <div class="card-head">
+          <h2>All Triaged Petitions (Process &amp; Manage Here)</h2>
+          <div class="filters">
+            <input class="filter-input" id="searchBox" placeholder="Search name, scheme, ID..." oninput="filterRows()" />
+            <select class="filter-select" id="prioFilter" onchange="filterRows()">
+              <option value="">All Priorities</option>
+              <option value="CRITICAL">CRITICAL</option>
+              <option value="HIGH">HIGH</option>
+              <option value="MEDIUM">MEDIUM</option>
+              <option value="LOW">LOW</option>
+            </select>
+            <select class="filter-select" id="statusFilter" onchange="filterRows()">
+              <option value="">All Statuses</option>
+              <option value="Pending">Pending</option>
+              <option value="Processed">Processed</option>
+            </select>
+            <button class="btn-clean" onclick="clearDuplicates()">🧹 Remove Duplicates</button>
+            <a class="view-link" href="/">+ New Petition</a>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Petition ID</th>
+              <th>Applicant</th>
+              <th>Language</th>
+              <th>Scheme / Desk</th>
+              <th>Repeated</th>
+              <th>Priority</th>
+              <th>Target</th>
+              <th>Status</th>
+              <th>Processed By</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="casesBody">
+            {% for p in petitions %}
+            <tr id="row-{{ p.petition_id }}" data-prio="{{ p.priority_level }}" data-status="{{ p.status }}">
+              <td><strong>{{ p.petition_id }}</strong></td>
+              <td>{{ p.applicant_name or "—" }}<br><small style="color:#64748B">{{ p.location or "" }}</small></td>
+              <td>{{ p.language_detected }}</td>
+              <td><strong>{{ p.scheme_name }}</strong><br><small style="color:#64748B">{{ p.sub_department }}</small></td>
+              <td>{{ "Yes (#" ~ p.repeat_count ~ ")" if p.is_repeated else "No" }}</td>
+              <td><span class="pill {{ p.priority_level }}">{{ p.priority_level }}</span></td>
+              <td>{{ p.sla_deadline_days }} Days</td>
+              <td><span class="pill status-{{ p.status }}" id="st-{{ p.petition_id }}">{{ p.status }}</span></td>
+              <td id="by-{{ p.petition_id }}">{{ p.processed_by_name or "—" }}</td>
+              <td style="display:flex; gap:6px; align-items:center;">
+                <a class="view-link" href="/petitions/{{ p.petition_id }}">Detail</a>
+                {% if p.status != "Processed" %}
+                <button class="btn-mini" onclick="quickProcess('{{ p.petition_id }}', this)">Process</button>
+                {% endif %}
+                <button class="btn-del" onclick="deletePetition('{{ p.petition_id }}')">Delete</button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    async function switchClerk(clerkId) {
+      const fd = new FormData();
+      fd.append("clerk_id", clerkId);
+      const res = await fetch("/api/clerks/switch", { method: "POST", body: fd });
+      if (res.ok) location.reload();
+    }
+
+    function filterRows() {
+      const q = document.getElementById("searchBox").value.toLowerCase();
+      const prio = document.getElementById("prioFilter").value;
+      const st = document.getElementById("statusFilter").value;
+      document.querySelectorAll("#casesBody tr").forEach((tr) => {
+        const matchQ = tr.textContent.toLowerCase().includes(q);
+        const matchP = !prio || tr.dataset.prio === prio;
+        const matchS = !st || tr.dataset.status === st;
+        tr.style.display = (matchQ && matchP && matchS) ? "" : "none";
+      });
+    }
+
+    async function quickProcess(pid, btn) {
+      const res = await fetch("/api/petitions/" + encodeURIComponent(pid) + "/process", { method: "POST" });
+      if (!res.ok) return;
+      const data = await res.json();
+      const badge = document.getElementById("st-" + pid);
+      badge.textContent = "Processed";
+      badge.className = "pill status-Processed";
+      document.getElementById("by-" + pid).textContent = data.processed_by || "Clerk";
+      document.getElementById("topCounters").textContent =
+        `Total: ${data.kpis.total} | Pending: ${data.kpis.pending} | Processed: ${data.kpis.resolved}`;
+      btn.closest("tr").dataset.status = "Processed";
+      btn.remove();
+    }
+
+    async function deletePetition(pid) {
+      const res = await fetch("/api/petitions/" + encodeURIComponent(pid), { method: "DELETE" });
+      if (!res.ok) return;
+      const data = await res.json();
+      const row = document.getElementById("row-" + pid);
+      if (row) row.remove();
+      document.getElementById("topCounters").textContent =
+        `Total: ${data.kpis.total} | Pending: ${data.kpis.pending} | Processed: ${data.kpis.resolved}`;
+    }
+
+    async function clearDuplicates() {
+      const res = await fetch("/api/petitions/clear-duplicates", { method: "POST" });
+      if (res.ok) location.reload();
+    }
+  </script>
+</body>
+</html>

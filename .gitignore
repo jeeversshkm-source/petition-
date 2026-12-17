@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+grievance_env/
+.env
+data/*.db
+data/audio/*.mp3
+uploads/*
+!.gitkeep
