@@ -149,6 +149,32 @@
           {% endfor %}
         </div>
       </div>
+
+      <div class="card">
+        <h3>Recent Department Email Dispatches</h3>
+        <table style="width:100%; border-collapse:collapse; font-size:13px;">
+          <thead>
+            <tr style="text-align:left; border-bottom:1px solid #E2E8F0; color:#475569;">
+              <th style="padding:8px;">Petition ID</th>
+              <th style="padding:8px;">Department</th>
+              <th style="padding:8px;">Recipient Email</th>
+              <th style="padding:8px;">Delivery Mode</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for l in email_logs %}
+            <tr style="border-bottom:1px solid #F1F5F9;">
+              <td style="padding:8px;"><strong>{{ l.petition_id }}</strong></td>
+              <td style="padding:8px;">{{ l.department }}</td>
+              <td style="padding:8px;">{{ l.recipient_email }}</td>
+              <td style="padding:8px;">{{ l.delivery_mode }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" style="padding:8px; color:#64748B;">No department emails dispatched yet. Analyze a petition on the Dashboard to auto-email its department.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </main>
   </div>
 </body>

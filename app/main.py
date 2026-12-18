@@ -12,9 +12,17 @@ from sqlalchemy import desc, func
 from sqlalchemy.orm import Session
 
 from app.database import AUDIO_DIR, Base, DATA_DIR, SessionLocal, UPLOADS_DIR, engine, ensure_petition_columns, get_db
+from app.email_service import (
+    compose_department_email,
+    dispatch_department_email,
+    get_department_email,
+    get_smtp_config,
+    save_smtp_config,
+    seed_department_routes,
+)
 from app.extractor import extract_text_from_file
 from app.ml_engine import get_ml_engine
-from app.models import ClerkProfile, Petition
+from app.models import ClerkProfile, DepartmentRoute, EmailDispatchLog, Petition
 from app.triage import SLA_CONFIG, _load_env_key, analyze_petition_with_meta, detect_language
 from app.voice import clean_for_speech, synthesize_mp3, transcribe_to_english
 
@@ -143,6 +151,7 @@ def _seed_initial_data(db: Session) -> None:
             existing_petitions=existing,
             english_transcript=transcript,
         )
+        dept_email = get_department_email(db, result.classification.sub_department)
         record = Petition(
             petition_id=pid,
             raw_text=text,
@@ -166,6 +175,8 @@ def _seed_initial_data(db: Session) -> None:
             status=status,
             processed_by_id=proc_id,
             processed_by_name=proc_name,
+            routed_email=dept_email,
+            email_status="Outbox Ready",
         )
         db.add(record)
         db.commit()
@@ -178,6 +189,7 @@ async def lifespan(_app: FastAPI):
     get_ml_engine()
     db = SessionLocal()
     try:
+        seed_department_routes(db)
         _seed_clerks(db)
         _seed_initial_data(db)
     finally:
@@ -271,7 +283,7 @@ def _pending_queue(db: Session) -> list[dict]:
     ]
 
 
-def _save_upload_file(file: UploadFile) -> str:
+def _save_upload_file(file: UploadFile) -> tuple[str, Path]:
     orig = Path(file.filename or "pasted_image").name
     safe_base = re.sub(r"[^A-Za-z0-9._-]", "_", orig)
     if "." not in safe_base:
@@ -280,6 +292,20 @@ def _save_upload_file(file: UploadFile) -> str:
     saved_filename = f"{uuid.uuid4().hex[:8]}_{safe_base}"
     dest_path = UPLOADS_DIR / saved_filename
     return saved_filename, dest_path
+
+
+def _email_preview_dict(db: Session, petition: Petition) -> dict:
+    recipient = petition.routed_email or get_department_email(db, petition.sub_department)
+    subject, body = compose_department_email(petition, recipient)
+    from urllib.parse import quote
+
+    return {
+        "recipient_email": recipient,
+        "email_status": petition.email_status or "Not Dispatched",
+        "subject": subject,
+        "body": body,
+        "mailto_url": f"mailto:{quote(recipient)}?subject={quote(subject)}&body={quote(body[:1400])}",
+    }
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -306,6 +332,7 @@ def dashboard(
         "raw_text": clean_for_speech(latest_pending.raw_text) if latest_pending else "",
         "english_transcript": transcript,
         "attachment": latest_pending.attachment_filename if latest_pending else None,
+        "email_info": _email_preview_dict(db, latest_pending) if latest_pending else None,
         "queue": _pending_queue(db),
         "meta": {
             "engine": "OpenAI (gpt-4o-mini)" if _load_env_key("OPENAI_API_KEY") else "ML + Multilingual Vector Engine",
@@ -385,6 +412,7 @@ def reports_page(
     )
     repeated_count = db.query(Petition).filter(Petition.is_repeated.is_(True)).count()
     ml_metrics = get_ml_engine().metrics_summary()
+    email_logs = db.query(EmailDispatchLog).order_by(desc(EmailDispatchLog.id)).limit(10).all()
 
     return templates.TemplateResponse(
         request=request,
@@ -400,6 +428,7 @@ def reports_page(
             "by_scheme": by_scheme,
             "by_clerk": by_clerk,
             "ml_metrics": ml_metrics,
+            "email_logs": email_logs,
             "active_nav": "reports",
         },
     )
@@ -440,8 +469,11 @@ def settings_page(
     active_clerk_id: str | None = Cookie(default=None),
     db: Session = Depends(get_db),
 ):
+    seed_department_routes(db)
     clerk = _get_active_clerk(db, active_clerk_id)
     all_clerks = db.query(ClerkProfile).order_by(ClerkProfile.id).all()
+    routes = db.query(DepartmentRoute).order_by(DepartmentRoute.department_name).all()
+    smtp_cfg = get_smtp_config()
     return templates.TemplateResponse(
         request=request,
         name="settings.html",
@@ -450,6 +482,8 @@ def settings_page(
             "clerk": clerk,
             "all_clerks": all_clerks,
             "sla_config": SLA_CONFIG,
+            "routes": routes,
+            "smtp_cfg": smtp_cfg,
             "ml_metrics": get_ml_engine().metrics_summary(),
             "openai_configured": bool(_load_env_key("OPENAI_API_KEY")),
             "active_nav": "settings",
@@ -469,12 +503,14 @@ def petition_detail(
         raise HTTPException(status_code=404, detail="Petition not found")
     _ensure_transcript(petition, db)
     clerk = _get_active_clerk(db, active_clerk_id)
+    email_preview = _email_preview_dict(db, petition)
     return templates.TemplateResponse(
         request=request,
         name="detail.html",
         context={
             "petition": petition,
             "clerk": clerk,
+            "email_preview": email_preview,
             "schema_json": json.dumps(petition.to_schema_dict(), indent=2, ensure_ascii=False),
             "active_nav": "cases",
         },
@@ -495,6 +531,23 @@ def benchmark_summary():
     return get_ml_engine().metrics_summary()
 
 
+@app.get("/api/email-logs", response_class=JSONResponse)
+def list_email_logs(db: Session = Depends(get_db)):
+    logs = db.query(EmailDispatchLog).order_by(desc(EmailDispatchLog.id)).limit(30).all()
+    return [
+        {
+            "petition_id": l.petition_id,
+            "department": l.department,
+            "recipient_email": l.recipient_email,
+            "subject": l.subject,
+            "delivery_mode": l.delivery_mode,
+            "status_detail": l.status_detail,
+            "sent_at": l.sent_at.isoformat() if l.sent_at else None,
+        }
+        for l in logs
+    ]
+
+
 @app.get("/api/petitions/{petition_id}", response_class=JSONResponse)
 def get_petition_json(petition_id: str, db: Session = Depends(get_db)):
     petition = db.query(Petition).filter(Petition.petition_id == petition_id).first()
@@ -507,6 +560,7 @@ def get_petition_json(petition_id: str, db: Session = Depends(get_db)):
         "raw_text": petition.raw_text,
         "english_transcript": transcript,
         "attachment": petition.attachment_filename,
+        "email_info": _email_preview_dict(db, petition),
         "kpis": _compute_pending_kpis(db),
     }
 
@@ -566,6 +620,8 @@ async def triage_endpoint(
     text: str = Form(""),
     file: UploadFile | None = File(None),
     uploaded_filename: str = Form(""),
+    auto_email: bool = Form(True),
+    override_email: str = Form(""),
     db: Session = Depends(get_db),
 ):
     saved_filename = uploaded_filename.strip() or None
@@ -597,7 +653,6 @@ async def triage_endpoint(
 
     t_hash = _hash_text(cleaned_text)
 
-    # Strict no-identical-content check across ALL stored petitions (Pending and Processed)
     existing_exact = (
         db.query(Petition)
         .filter(Petition.text_hash == t_hash)
@@ -616,6 +671,7 @@ async def triage_endpoint(
             "extraction_method": extraction_method,
             "duplicate_prevented": True,
             "duplicate_message": f"Identical content already stored as {existing_exact.petition_id}. No duplicate created.",
+            "email_info": _email_preview_dict(db, existing_exact),
             "kpis": _compute_pending_kpis(db),
             "queue": _pending_queue(db),
             "meta": {
@@ -624,7 +680,6 @@ async def triage_endpoint(
             },
         }
 
-    # Block near-verbatim (>96% cosine similarity) identical submissions as well
     existing = db.query(Petition).all()
     if existing:
         ml = get_ml_engine()
@@ -643,6 +698,7 @@ async def triage_endpoint(
                 "extraction_method": extraction_method,
                 "duplicate_prevented": True,
                 "duplicate_message": f"Near-identical content already exists as {match_row.petition_id}. No duplicate created.",
+                "email_info": _email_preview_dict(db, match_row),
                 "kpis": _compute_pending_kpis(db),
                 "queue": _pending_queue(db),
                 "meta": {
@@ -662,6 +718,9 @@ async def triage_endpoint(
         english_transcript=english_transcript,
     )
 
+    dept_email = (override_email or "").strip() or get_department_email(
+        db, result.classification.sub_department
+    )
     record = Petition(
         petition_id=petition_id,
         raw_text=cleaned_text,
@@ -684,10 +743,17 @@ async def triage_endpoint(
         clerk_voice_over_script=result.clerk_voice_over_script,
         status="Pending",
         attachment_filename=saved_filename,
+        routed_email=dept_email,
+        email_status="Not Dispatched",
     )
     db.add(record)
     db.commit()
     db.refresh(record)
+
+    if auto_email:
+        email_info = dispatch_department_email(db, record, override_email=override_email)
+    else:
+        email_info = _email_preview_dict(db, record)
 
     return {
         "triage": result.model_dump(),
@@ -698,10 +764,23 @@ async def triage_endpoint(
         "extracted_text": cleaned_text,
         "extraction_method": extraction_method,
         "duplicate_prevented": False,
+        "email_info": email_info,
         "kpis": _compute_pending_kpis(db),
         "queue": _pending_queue(db),
         "meta": meta,
     }
+
+
+@app.post("/api/petitions/{petition_id}/send-email", response_class=JSONResponse)
+async def send_petition_email(
+    petition_id: str,
+    recipient_email: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    petition = db.query(Petition).filter(Petition.petition_id == petition_id).first()
+    if not petition:
+        raise HTTPException(status_code=404, detail="Petition not found")
+    return dispatch_department_email(db, petition, override_email=recipient_email)
 
 
 @app.post("/api/petitions/{petition_id}/process", response_class=JSONResponse)
@@ -718,6 +797,7 @@ async def process_petition(
     clerk = _get_active_clerk(db, active_clerk_id)
     if sub_department:
         petition.sub_department = sub_department.strip()
+        petition.routed_email = get_department_email(db, petition.sub_department)
     petition.status = "Processed"
     petition.processed_by_id = clerk.clerk_id
     petition.processed_by_name = clerk.full_name
@@ -817,6 +897,42 @@ async def update_sla_settings(
     return {"ok": True, "sla_config": SLA_CONFIG}
 
 
+@app.post("/api/settings/smtp", response_class=JSONResponse)
+async def update_smtp_settings(
+    smtp_host: str = Form(""),
+    smtp_port: int = Form(587),
+    smtp_user: str = Form(""),
+    smtp_pass: str = Form(""),
+    smtp_from: str = Form(""),
+):
+    cfg = save_smtp_config(smtp_host, smtp_port, smtp_user, smtp_pass, smtp_from)
+    return {"ok": True, "configured": cfg["configured"]}
+
+
+@app.post("/api/settings/department-routes", response_class=JSONResponse)
+async def update_department_routes(
+    routes_json: str = Form(...),
+    db: Session = Depends(get_db),
+):
+    try:
+        items = json.loads(routes_json)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload")
+
+    for dept_name, email in items.items():
+        row = (
+            db.query(DepartmentRoute)
+            .filter(DepartmentRoute.department_name == dept_name)
+            .first()
+        )
+        if row:
+            row.email = str(email).strip()
+        else:
+            db.add(DepartmentRoute(department_name=dept_name, email=str(email).strip()))
+    db.commit()
+    return {"ok": True}
+
+
 @app.post("/api/load-synthetic", response_class=JSONResponse)
 async def load_synthetic_into_db(
     limit: int = Form(60),
@@ -843,6 +959,7 @@ async def load_synthetic_into_db(
             english_transcript=item["english_transcript"],
         )
         is_proc = (added % 4 == 0)
+        dept_email = get_department_email(db, result.classification.sub_department)
         record = Petition(
             petition_id=pid,
             raw_text=item["text"],
@@ -866,6 +983,8 @@ async def load_synthetic_into_db(
             status="Processed" if is_proc else "Pending",
             processed_by_id="CLK-101" if is_proc else None,
             processed_by_name="Meenakshi Sundaram" if is_proc else None,
+            routed_email=dept_email,
+            email_status="Outbox Ready",
         )
         db.add(record)
         db.commit()
@@ -879,6 +998,7 @@ async def load_synthetic_into_db(
 
 @app.post("/api/reset-demo", response_class=JSONResponse)
 async def reset_demo_db(db: Session = Depends(get_db)):
+    db.query(EmailDispatchLog).delete()
     db.query(Petition).delete()
     db.commit()
     _seed_initial_data(db)

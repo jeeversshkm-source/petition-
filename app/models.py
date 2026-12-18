@@ -19,6 +19,31 @@ class ClerkProfile(Base):
     shift: Mapped[str] = mapped_column(String(64), default="09:30 AM – 05:30 PM")
 
 
+class DepartmentRoute(Base):
+    __tablename__ = "department_routes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    department_name: Mapped[str] = mapped_column(String(128), unique=True, index=True)
+    email: Mapped[str] = mapped_column(String(192))
+
+
+class EmailDispatchLog(Base):
+    __tablename__ = "email_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    petition_id: Mapped[str] = mapped_column(String(32), index=True)
+    department: Mapped[str] = mapped_column(String(128))
+    recipient_email: Mapped[str] = mapped_column(String(192))
+    subject: Mapped[str] = mapped_column(String(255))
+    body: Mapped[str] = mapped_column(Text)
+    delivery_mode: Mapped[str] = mapped_column(String(64))
+    status_detail: Mapped[str] = mapped_column(Text)
+    sent_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+    )
+
+
 class Petition(Base):
     __tablename__ = "petitions"
 
@@ -51,6 +76,9 @@ class Petition(Base):
     processed_by_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     processed_by_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
     attachment_filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    routed_email: Mapped[str | None] = mapped_column(String(192), nullable=True)
+    email_status: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    email_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),

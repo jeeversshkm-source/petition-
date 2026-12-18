@@ -38,8 +38,8 @@
     .card { background: #FFF; border: 1px solid #DCE3EC; border-radius: 10px; padding: 20px; }
     h2 { font-size: 16px; color: #0F2942; margin-bottom: 12px; }
     label { display: block; font-size: 12.5px; font-weight: 600; color: #475569; margin: 10px 0 4px; }
-    input[type="number"] {
-      width: 100%; padding: 8px 10px; border: 1px solid #CBD5E1; border-radius: 7px; font-size: 14px;
+    input[type="number"], input[type="text"], input[type="email"], input[type="password"] {
+      width: 100%; padding: 8px 10px; border: 1px solid #CBD5E1; border-radius: 7px; font-size: 13.5px;
     }
     .btn {
       margin-top: 12px; margin-right: 8px; padding: 9px 16px; border: none; border-radius: 8px;
@@ -106,6 +106,38 @@
         </div>
         <div id="resetMsg" style="margin-top:10px; font-size:12.5px; color:#16A34A; font-weight:600;"></div>
       </div>
+
+      <div class="card">
+        <h2>SMTP Email Settings (Live Sending)</h2>
+        <p class="note">Optional: add your SMTP credentials (e.g., Gmail <code>smtp.gmail.com</code> + App Password) to send real emails directly to departments. Without SMTP, emails are logged in the Outbox with a 1-click Mail App link.</p>
+        <form onsubmit="saveSmtp(event)">
+          <label>SMTP Host</label>
+          <input type="text" id="smtpHost" value="{{ smtp_cfg.smtp_host }}" placeholder="smtp.gmail.com" />
+          <label>SMTP Port</label>
+          <input type="number" id="smtpPort" value="{{ smtp_cfg.smtp_port }}" />
+          <label>SMTP Username / Email</label>
+          <input type="text" id="smtpUser" value="{{ smtp_cfg.smtp_user }}" placeholder="yourname@gmail.com" />
+          <label>SMTP Password / App Password</label>
+          <input type="password" id="smtpPass" placeholder="{{ '•••••••• (saved)' if smtp_cfg.smtp_pass else '16-char app password' }}" />
+          <label>From Email</label>
+          <input type="email" id="smtpFrom" value="{{ smtp_cfg.smtp_from }}" placeholder="yourname@gmail.com" />
+          <button class="btn btn-primary" type="submit">Save SMTP Settings</button>
+        </form>
+        <div id="smtpMsg" style="margin-top:10px; font-size:12.5px; color:#16A34A; font-weight:600;"></div>
+      </div>
+
+      <div class="card">
+        <h2>Department Routing Emails</h2>
+        <p class="note">Set the email address for each department desk so AI routes and emails petitions automatically.</p>
+        <div id="deptRoutesList">
+          {% for r in routes %}
+          <label>{{ r.department_name }}</label>
+          <input type="email" class="dept-email-input" data-dept="{{ r.department_name }}" value="{{ r.email }}" />
+          {% endfor %}
+        </div>
+        <button class="btn btn-green" onclick="saveDeptRoutes()">Save Department Emails</button>
+        <div id="routesMsg" style="margin-top:10px; font-size:12.5px; color:#16A34A; font-weight:600;"></div>
+      </div>
     </main>
   </div>
 
@@ -138,6 +170,36 @@
       const res = await fetch("/api/reset-demo", { method: "POST" });
       if (res.ok) {
         document.getElementById("resetMsg").textContent = "Demo database reset to 4 starter petitions.";
+      }
+    }
+
+    async function saveSmtp(e) {
+      e.preventDefault();
+      const fd = new FormData();
+      fd.append("smtp_host", document.getElementById("smtpHost").value);
+      fd.append("smtp_port", document.getElementById("smtpPort").value);
+      fd.append("smtp_user", document.getElementById("smtpUser").value);
+      fd.append("smtp_pass", document.getElementById("smtpPass").value);
+      fd.append("smtp_from", document.getElementById("smtpFrom").value);
+      const res = await fetch("/api/settings/smtp", { method: "POST", body: fd });
+      const data = await res.json();
+      if (res.ok) {
+        document.getElementById("smtpMsg").textContent = data.configured
+          ? "SMTP saved! Live emails are active."
+          : "Saved (SMTP incomplete — Outbox mode remains active).";
+      }
+    }
+
+    async function saveDeptRoutes() {
+      const mapping = {};
+      document.querySelectorAll(".dept-email-input").forEach((inp) => {
+        mapping[inp.dataset.dept] = inp.value.trim();
+      });
+      const fd = new FormData();
+      fd.append("routes_json", JSON.stringify(mapping));
+      const res = await fetch("/api/settings/department-routes", { method: "POST", body: fd });
+      if (res.ok) {
+        document.getElementById("routesMsg").textContent = "Department email directory updated!";
       }
     }
   </script>

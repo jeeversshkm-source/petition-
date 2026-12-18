@@ -73,6 +73,10 @@
       padding: 5px 9px; font-size: 11.5px; font-weight: 600; cursor: pointer;
     }
     .btn-del:hover { background: #DC2626; color: #FFF; }
+    .btn-mail {
+      background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; border-radius: 6px;
+      padding: 5px 9px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+    }
     .btn-clean {
       background: #FFF7ED; color: #C2410C; border: 1px solid #FED7AA; border-radius: 7px;
       padding: 7px 11px; font-size: 12px; font-weight: 700; cursor: pointer;
@@ -140,6 +144,7 @@
               <th>Repeated</th>
               <th>Priority</th>
               <th>Target</th>
+              <th>Email Routing</th>
               <th>Status</th>
               <th>Processed By</th>
               <th>Actions</th>
@@ -155,10 +160,15 @@
               <td>{{ "Yes (#" ~ p.repeat_count ~ ")" if p.is_repeated else "No" }}</td>
               <td><span class="pill {{ p.priority_level }}">{{ p.priority_level }}</span></td>
               <td>{{ p.sla_deadline_days }} Days</td>
+              <td id="em-{{ p.petition_id }}">
+                <small style="color:#1E293B; font-weight:600;">{{ p.routed_email or "—" }}</small><br>
+                <small style="color:#64748B;">{{ p.email_status or "Not Sent" }}</small>
+              </td>
               <td><span class="pill status-{{ p.status }}" id="st-{{ p.petition_id }}">{{ p.status }}</span></td>
               <td id="by-{{ p.petition_id }}">{{ p.processed_by_name or "—" }}</td>
-              <td style="display:flex; gap:6px; align-items:center;">
+              <td style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
                 <a class="view-link" href="/petitions/{{ p.petition_id }}">Detail</a>
+                <button class="btn-mail" onclick="quickEmail('{{ p.petition_id }}', this)">Email</button>
                 {% if p.status != "Processed" %}
                 <button class="btn-mini" onclick="quickProcess('{{ p.petition_id }}', this)">Process</button>
                 {% endif %}
@@ -219,6 +229,22 @@
     async function clearDuplicates() {
       const res = await fetch("/api/petitions/clear-duplicates", { method: "POST" });
       if (res.ok) location.reload();
+    }
+
+    async function quickEmail(pid, btn) {
+      btn.disabled = true;
+      btn.textContent = "...";
+      try {
+        const res = await fetch("/api/petitions/" + encodeURIComponent(pid) + "/send-email", { method: "POST" });
+        const data = await res.json();
+        if (res.ok) {
+          document.getElementById("em-" + pid).innerHTML =
+            `<small style="color:#1E293B; font-weight:600;">${data.recipient_email}</small><br><small style="color:#047857;">${data.delivery_mode}</small>`;
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Email";
+      }
     }
   </script>
 </body>

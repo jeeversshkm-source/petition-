@@ -31,6 +31,9 @@ def ensure_petition_columns() -> None:
         "processed_by_id": "VARCHAR(32)",
         "processed_by_name": "VARCHAR(128)",
         "english_transcript": "TEXT",
+        "routed_email": "VARCHAR(192)",
+        "email_status": "VARCHAR(128)",
+        "email_sent_at": "DATETIME",
     }
     with engine.connect() as conn:
         rows = conn.execute(text("PRAGMA table_info(petitions)")).fetchall()

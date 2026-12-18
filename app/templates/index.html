@@ -292,13 +292,24 @@
     .footer-bar {
       background: #FFF; border: 1px solid #DCE3EC; border-radius: 10px;
       padding: 10px 16px; display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap;
     }
-    .footer-left { display: flex; align-items: center; gap: 18px; font-size: 13px; font-weight: 600; flex-wrap: wrap; }
-    .desk-pill { background: #EFF6FF; color: #1D4ED8; padding: 5px 12px; border-radius: 6px; font-weight: 700; }
-    .deadline-pill { background: #FEE2E2; color: #B91C1C; padding: 5px 12px; border-radius: 6px; font-weight: 700; }
+    .footer-left { display: flex; align-items: center; gap: 14px; font-size: 13px; font-weight: 600; flex-wrap: wrap; }
+    .footer-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .desk-pill { background: #EFF6FF; color: #1D4ED8; padding: 5px 10px; border-radius: 6px; font-weight: 700; }
+    .email-pill { background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; padding: 5px 10px; border-radius: 6px; font-weight: 600; font-size: 12px; }
+    .deadline-pill { background: #FEE2E2; color: #B91C1C; padding: 5px 10px; border-radius: 6px; font-weight: 700; }
+    .btn-email {
+      background: #2563EB; color: #FFF; border: none; border-radius: 8px;
+      padding: 8px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+    }
+    .btn-email-alt {
+      background: #F8FAFC; color: #1E293B; border: 1px solid #CBD5E1; border-radius: 8px;
+      padding: 8px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer; text-decoration: none;
+    }
     .btn-cases {
       background: #0F2942; color: #FFF; text-decoration: none; border-radius: 8px;
-      padding: 9px 18px; font-size: 13px; font-weight: 700;
+      padding: 9px 16px; font-size: 13px; font-weight: 700;
     }
 
     .disclaimer { font-size: 11px; color: #64748B; text-align: center; }
@@ -428,6 +439,7 @@
 
             <div class="options-row">
               <label><input type="checkbox" id="autoPlayVoice" checked /> Auto-play transcript audio after analyzing</label>
+              <label><input type="checkbox" id="autoEmailDept" checked /> Auto-email routed department after AI analysis</label>
             </div>
 
             <div class="left-actions">
@@ -450,7 +462,6 @@
               <span>✅ Petition ID: <span id="outId">—</span></span>
               <div class="banner-actions">
                 <span id="outLangBadge">Detected: —</span>
-                <button type="button" class="link-btn" onclick="openJsonModal()">View JSON</button>
                 <a class="link-btn" id="detailLink" href="/cases">Open Detail</a>
               </div>
             </div>
@@ -538,10 +549,16 @@
 
       <footer class="footer-bar">
         <div class="footer-left">
-          <span>🎯 Recommended Desk: <span class="desk-pill" id="footerDesk">—</span></span>
-          <span>📅 Internal Target: <span class="deadline-pill" id="footerDeadline">—</span></span>
+          <span>🎯 Desk: <span class="desk-pill" id="footerDesk">—</span></span>
+          <span>✉️ Email: <span class="email-pill" id="footerEmail">—</span></span>
+          <span>📅 Target: <span class="deadline-pill" id="footerDeadline">—</span></span>
         </div>
-        <a class="btn-cases" href="/cases">Go to My Cases to Process &amp; Manage →</a>
+        <div class="footer-right">
+          <button type="button" class="btn-email" id="sendEmailBtn" onclick="sendDeptEmail()">✉️ Email Dept</button>
+          <a class="btn-email-alt" id="mailtoLink" href="#" target="_blank">Open Mail App</a>
+          <button type="button" class="btn-email-alt" onclick="openEmailModal()">Preview Email</button>
+          <a class="btn-cases" href="/cases">My Cases →</a>
+        </div>
       </footer>
 
       <div class="disclaimer">
@@ -566,6 +583,24 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="emailModal" onclick="if (event.target === this) closeEmailModal()">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span>Routed Department Email Preview</span>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="link-btn" onclick="copyEmailBody()">Copy Email</button>
+          <button type="button" class="link-btn" onclick="closeEmailModal()">Close</button>
+        </div>
+      </div>
+      <div style="padding:12px 16px; background:#1E293B; border-bottom:1px solid #334155; font-size:12.5px;">
+        <div><strong>To:</strong> <span id="modalEmailTo">—</span></div>
+        <div><strong>Status:</strong> <span id="modalEmailStatus">—</span></div>
+        <div><strong>Subject:</strong> <span id="modalEmailSubject">—</span></div>
+      </div>
+      <pre class="modal-pre" id="emailModalContent" style="white-space:pre-wrap;"></pre>
+    </div>
+  </div>
+
   <script id="initial-data" type="application/json">{{ initial_json | safe }}</script>
   <script>
     const SAMPLES = {
@@ -578,6 +613,7 @@
     let currentTriage = null;
     let currentRawText = "";
     let currentTranscript = "";
+    let currentEmailInfo = null;
     let stagedFilename = "";
 
     function showToast(msg) {
@@ -726,7 +762,7 @@
       if (!res.ok) return;
       const payload = await res.json();
       updatePendingKpis(payload.kpis);
-      renderTriage(payload.triage, payload.status, null, payload.raw_text, payload.english_transcript);
+      renderTriage(payload.triage, payload.status, null, payload.raw_text, payload.english_transcript, payload.email_info);
       document.querySelectorAll(".queue-chip").forEach((c) => {
         c.classList.toggle("active", c.textContent.includes(petitionId));
       });
@@ -749,11 +785,14 @@
       updateDisplayedTranscript();
     }
 
-    function renderTriage(triage, status, meta, rawText, englishTranscript) {
+    function renderTriage(triage, status, meta, rawText, englishTranscript, emailInfo) {
       if (!triage) return;
       currentTriage = triage;
       currentRawText = rawText || currentRawText || "";
       currentTranscript = englishTranscript || currentRawText;
+      if (emailInfo !== undefined) {
+        currentEmailInfo = emailInfo;
+      }
 
       if (meta && meta.engine) {
         document.getElementById("engineBadge").textContent = meta.engine;
@@ -799,6 +838,11 @@
       document.getElementById("outAction").textContent = triage.urgency_and_sla.recommended_action;
       document.getElementById("footerDesk").textContent = triage.classification.sub_department;
       document.getElementById("footerDeadline").textContent = triage.urgency_and_sla.sla_deadline_days + " Days";
+      if (currentEmailInfo) {
+        document.getElementById("footerEmail").textContent =
+          `${currentEmailInfo.recipient_email} (${currentEmailInfo.email_status || currentEmailInfo.delivery_mode || "Ready"})`;
+        document.getElementById("mailtoLink").href = currentEmailInfo.mailto_url || "#";
+      }
 
       updateDisplayedTranscript();
     }
@@ -819,6 +863,7 @@
         const formData = new FormData();
         formData.append("text", text);
         formData.append("uploaded_filename", stagedFilename);
+        formData.append("auto_email", document.getElementById("autoEmailDept").checked ? "true" : "false");
         if (!stagedFilename && fileInput.files[0]) {
           formData.append("file", fileInput.files[0]);
         }
@@ -830,14 +875,15 @@
         }
         const payload = await res.json();
         updatePendingKpis(payload.kpis);
-        renderTriage(payload.triage, payload.status, payload.meta, payload.raw_text, payload.english_transcript);
+        renderTriage(payload.triage, payload.status, payload.meta, payload.raw_text, payload.english_transcript, payload.email_info);
         renderQueue(payload.queue, payload.triage.petition_id);
         stopAllAudio();
 
         if (payload.duplicate_prevented) {
           showToast(payload.duplicate_message || ("Duplicate blocked: " + payload.triage.petition_id));
         } else {
-          showToast("Queued " + payload.triage.petition_id + " (" + payload.triage.urgency_and_sla.priority_level + ")");
+          const emailMsg = payload.email_info ? (" · " + (payload.email_info.email_status || "Email ready")) : "";
+          showToast("Queued " + payload.triage.petition_id + " (" + payload.triage.urgency_and_sla.priority_level + ")" + emailMsg);
         }
 
         if (document.getElementById("autoPlayVoice").checked) {
@@ -929,6 +975,48 @@
       showToast("Transcript text copied");
     }
 
+    async function sendDeptEmail() {
+      if (!currentTriage || !currentTriage.petition_id) return;
+      const btn = document.getElementById("sendEmailBtn");
+      btn.disabled = true;
+      btn.textContent = "Sending...";
+      try {
+        const res = await fetch("/api/petitions/" + encodeURIComponent(currentTriage.petition_id) + "/send-email", { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Email dispatch failed");
+        currentEmailInfo = data;
+        document.getElementById("footerEmail").textContent = `${data.recipient_email} (${data.delivery_mode})`;
+        document.getElementById("mailtoLink").href = data.mailto_url || "#";
+        showToast(data.status_detail || ("Email prepared for " + data.recipient_email));
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "✉️ Email Dept";
+      }
+    }
+
+    function openEmailModal() {
+      if (!currentEmailInfo) {
+        showToast("Analyze or select a petition first.");
+        return;
+      }
+      document.getElementById("modalEmailTo").textContent = currentEmailInfo.recipient_email || "—";
+      document.getElementById("modalEmailStatus").textContent = currentEmailInfo.email_status || currentEmailInfo.delivery_mode || "—";
+      document.getElementById("modalEmailSubject").textContent = currentEmailInfo.subject || "—";
+      document.getElementById("emailModalContent").textContent = currentEmailInfo.body || "";
+      document.getElementById("emailModal").classList.add("open");
+    }
+
+    function copyEmailBody() {
+      navigator.clipboard.writeText(document.getElementById("emailModalContent").textContent);
+      showToast("Department email copied");
+    }
+
+    function closeEmailModal() {
+      document.getElementById("emailModal").classList.remove("open");
+    }
+
     function openJsonModal() {
       document.getElementById("jsonModalContent").textContent = JSON.stringify(currentTriage || {}, null, 2);
       document.getElementById("jsonModal").classList.add("open");
@@ -946,7 +1034,7 @@
     (function init() {
       const initial = JSON.parse(document.getElementById("initial-data").textContent || "{}");
       if (initial.triage) {
-        renderTriage(initial.triage, initial.status, initial.meta, initial.raw_text, initial.english_transcript);
+        renderTriage(initial.triage, initial.status, initial.meta, initial.raw_text, initial.english_transcript, initial.email_info);
         renderQueue(initial.queue || [], initial.triage.petition_id);
       } else {
         renderQueue(initial.queue || [], "");
